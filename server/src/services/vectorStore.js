@@ -98,9 +98,11 @@ class VectorStore {
     const maxSimilarity = Math.max(...similarities);
     const uniqueDocs = new Set(results.map(r => r.documentName)).size;
     
+    // Use maxSimilarity for confidence — the best match matters most.
+    // Thresholds calibrated for local Ollama embeddings and TF-IDF vectors.
     let confidenceLevel = 'low';
-    if (avgSimilarity > 0.7) confidenceLevel = 'high';
-    else if (avgSimilarity > 0.5) confidenceLevel = 'medium';
+    if (maxSimilarity > 0.35) confidenceLevel = 'high';
+    else if (maxSimilarity > 0.18) confidenceLevel = 'medium';
     
     const suggestion = confidenceLevel === 'low' ? 'Try importing more lore documents for better coverage' : null;
 
