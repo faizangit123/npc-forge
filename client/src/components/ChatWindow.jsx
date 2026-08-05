@@ -16,7 +16,7 @@ export default function ChatWindow({ messages, isLoading, streamingContent, stre
       {messages.length === 0 && !streamingContent && !streamingTool && !isLoading ? (
         <div className="empty-state">
           <div className="hero-banner">
-            <img src="/fantasy-banner.jpg" alt="NPC Forge Banner" className="hero-banner-img" />
+            <img src="/hero-forge.jpg" alt="NPC Forge Legendary Blacksmith Banner" className="hero-banner-img" />
             <div className="hero-banner-overlay" />
             <div className="hero-banner-content">
               <div className="hero-badge">
