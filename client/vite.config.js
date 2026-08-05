@@ -6,19 +6,22 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': {
+      '/api/chat': {
         target: 'http://localhost:3000',
         changeOrigin: true,
         // Disable response buffering for SSE streaming
         configure: (proxy) => {
-          proxy.on('proxyRes', (proxyRes) => {
-            // If the backend sends SSE, don't buffer
-            if (proxyRes.headers['content-type'] === 'text/event-stream') {
-              proxyRes.headers['cache-control'] = 'no-cache';
-              proxyRes.headers['x-accel-buffering'] = 'no';
+          proxy.on('proxyRes', (proxyRes, req, res) => {
+            if (proxyRes.headers['content-type']?.includes('text/event-stream')) {
+              // Disable Node.js buffering on the outgoing socket
+              res.socket?.setNoDelay?.(true);
             }
           });
         },
+      },
+      '/api': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
       },
     },
   },

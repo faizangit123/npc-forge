@@ -38,7 +38,8 @@ class OllamaClient {
     try {
       const targetModel = await this.resolveModel(model, false);
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000); // 12-second timeout
+      const timeoutMs = stream ? 90000 : 15000;
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
       const response = await fetch(`${OLLAMA_BASE_URL}/api/generate`, {
         method: 'POST',

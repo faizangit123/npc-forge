@@ -87,8 +87,15 @@ router.post('/', async (req, res) => {
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
 
+    // Disable Nagle's algorithm for immediate TCP packet delivery
+    if (res.socket) res.socket.setNoDelay(true);
+
+    // Send initial SSE padding comment to force proxy/browser to open the stream
+    res.write(`:ok\n\n`);
+
     // Send tool classification
     res.write(`event: tool\ndata: ${JSON.stringify({ tool, confidence, scores, conversationId })}\n\n`);
+    if (typeof res.flush === 'function') res.flush();
 
     // Execute tool
     const context = { vectorStore, embeddingService, ollamaClient };
@@ -134,12 +141,13 @@ When greeted or asked for help, respond warmly as NPC Forge, introducing your sp
     }
 
     res.write(`event: metadata\ndata: ${JSON.stringify(metadata)}\n\n`);
+    if (typeof res.flush === 'function') res.flush();
 
     // Stream or send content
     let finalContent = '';
 
     if (result.stream) {
-      // Ollama streaming response - pipe through SSE with line buffering
+      // Ollama streaming response - pipe through SSE token-by-token
       const reader = result.stream.getReader();
       const decoder = new TextDecoder();
       let streamBuffer = '';
@@ -161,6 +169,7 @@ When greeted or asked for help, respond warmly as NPC Forge, introducing your sp
               if (data.response) {
                 finalContent += data.response;
                 res.write(`event: token\ndata: ${JSON.stringify({ token: data.response })}\n\n`);
+                if (typeof res.flush === 'function') res.flush();
               }
             } catch (e) {
               // Ignore invalid JSON lines
@@ -174,6 +183,7 @@ When greeted or asked for help, respond warmly as NPC Forge, introducing your sp
             if (data.response) {
               finalContent += data.response;
               res.write(`event: token\ndata: ${JSON.stringify({ token: data.response })}\n\n`);
+              if (typeof res.flush === 'function') res.flush();
             }
           } catch (e) {}
         }
@@ -188,6 +198,7 @@ When greeted or asked for help, respond warmly as NPC Forge, introducing your sp
       for (let i = 0; i < words.length; i += 3) {
         const chunk = words.slice(i, i + 3).join(' ') + (i + 3 < words.length ? ' ' : '');
         res.write(`event: token\ndata: ${JSON.stringify({ token: chunk })}\n\n`);
+        if (typeof res.flush === 'function') res.flush();
       }
     }
 
