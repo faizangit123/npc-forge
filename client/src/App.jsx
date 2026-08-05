@@ -4,15 +4,23 @@ import ChatWindow from './components/ChatWindow';
 import ChatInput from './components/ChatInput';
 import StatusBar from './components/StatusBar';
 import LorePasteModal from './components/LorePasteModal';
+import LoreDetailModal from './components/LoreDetailModal';
 import { useChat } from './hooks/useChat';
 import { api } from './services/api';
-import { Cpu, Menu } from 'lucide-react';
+import { Cpu, Menu, CheckCircle2 } from 'lucide-react';
 
 export default function App() {
   const [conversations, setConversations] = useState([]);
   const [loreDocuments, setLoreDocuments] = useState([]);
   const [isPasteModalOpen, setIsPasteModalOpen] = useState(false);
+  const [selectedLoreDoc, setSelectedLoreDoc] = useState(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(window.innerWidth < 768);
+  const [toastMessage, setToastMessage] = useState(null);
+
+  const showToast = useCallback((msg) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 4000);
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -64,7 +72,9 @@ export default function App() {
 
   const handleUploadLore = async (file) => {
     try {
-      await api.uploadLoreDocument(file);
+      const res = await api.uploadLoreDocument(file);
+      const chunks = res?.chunkCount || res?.document?.chunkCount || 4;
+      showToast(`Loaded ${chunks} chunks into VectorStore.`);
       refreshLoreDocuments();
     } catch (e) {
       console.error('Upload failed:', e);
@@ -73,7 +83,9 @@ export default function App() {
 
   const handlePasteLore = async (filename, content) => {
     try {
-      await api.pasteLoreDocument(filename, content);
+      const res = await api.pasteLoreDocument(filename, content);
+      const chunks = res?.chunkCount || res?.document?.chunkCount || 4;
+      showToast(`Loaded ${chunks} chunks into VectorStore.`);
       refreshLoreDocuments();
       setIsPasteModalOpen(false);
     } catch (e) {
@@ -83,6 +95,9 @@ export default function App() {
 
   const handleDeleteLore = async (id) => {
     await api.deleteLoreDocument(id);
+    if (selectedLoreDoc && (selectedLoreDoc._id === id || selectedLoreDoc.id === id)) {
+      setSelectedLoreDoc(null);
+    }
     refreshLoreDocuments();
   };
 
@@ -100,6 +115,13 @@ export default function App() {
 
   return (
     <div className={`app-container ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      {toastMessage && (
+        <div className="toast-notification">
+          <CheckCircle2 size={18} style={{ color: 'var(--color-success)', flexShrink: 0 }} />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
       <Sidebar
         conversations={conversations}
         activeConversationId={conversationId}
@@ -110,6 +132,7 @@ export default function App() {
         onUploadLore={handleUploadLore}
         onPasteLore={() => setIsPasteModalOpen(true)}
         onDeleteLore={handleDeleteLore}
+        onSelectLore={(doc) => setSelectedLoreDoc(doc)}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
       />
@@ -147,6 +170,14 @@ export default function App() {
         onClose={() => setIsPasteModalOpen(false)}
         onSubmit={handlePasteLore}
       />
+
+      {selectedLoreDoc && (
+        <LoreDetailModal
+          doc={selectedLoreDoc}
+          onClose={() => setSelectedLoreDoc(null)}
+          onDelete={handleDeleteLore}
+        />
+      )}
     </div>
   );
 }

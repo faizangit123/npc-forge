@@ -4,7 +4,7 @@ import { MessageSquare, Plus, Trash2, BookOpen, UploadCloud, FilePlus, ChevronDo
 export default function Sidebar({
   conversations, activeConversationId, loreDocuments,
   onNewChat, onSelectConversation, onDeleteConversation,
-  onUploadLore, onPasteLore, onDeleteLore, isCollapsed, onToggleCollapse
+  onUploadLore, onPasteLore, onDeleteLore, onSelectLore, isCollapsed, onToggleCollapse
 }) {
   const [isLoreExpanded, setIsLoreExpanded] = useState(true);
   const fileInputRef = useRef(null);
@@ -121,17 +121,27 @@ export default function Sidebar({
             <div className="sidebar-list">
               {loreDocuments.map(doc => {
                 const did = getDocId(doc);
+                const count = doc.chunkCount || 0;
                 return (
-                  <div key={did} className="list-item" style={{ cursor: 'default' }}>
+                  <div
+                    key={did}
+                    className="list-item"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => onSelectLore && onSelectLore(doc)}
+                    title="Click to view document details"
+                  >
                     <div className="list-item-content">
-                      <span className="list-item-title">{doc.filename}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span className="list-item-title">{doc.filename}</span>
+                        <span className="chunk-tag">[{count} Chunk{count === 1 ? '' : 's'}]</span>
+                      </div>
                       <span className="list-item-meta">
-                        {doc.chunkCount || 0} chunks • {Math.round((doc.sizeBytes || 0) / 1024)}KB
+                        {Math.round((doc.sizeBytes || 0) / 1024 * 10) / 10} KB
                       </span>
                     </div>
                     <button
                       className="btn-delete"
-                      onClick={() => onDeleteLore(did)}
+                      onClick={(e) => { e.stopPropagation(); onDeleteLore(did); }}
                       title="Delete document"
                     >
                       <Trash2 size={13} />
