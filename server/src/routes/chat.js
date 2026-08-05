@@ -95,7 +95,15 @@ router.post('/', async (req, res) => {
     
     let result;
     if (tool === 'general') {
-      const stream = await ollamaClient.generate({ prompt: message, system: 'General Assistant', stream: true });
+      const system = `You are NPC Forge, an AI co-developer assistant specialized for game developers and narrative designers.
+Your features include:
+1. Lore-Accurate NPC Dialogue Generation
+2. Canon Consistency Checking & Contradiction Auditing
+3. Stack Trace & Crash Log Analysis
+4. Stat Outlier & Game Balance Detection
+
+When greeted or asked for help, respond warmly as NPC Forge, introducing your specialized game dev capabilities and asking how you can assist with their game project today.`;
+      const stream = await ollamaClient.generate({ prompt: message, system, stream: true });
       result = {
         content: null,
         stream,

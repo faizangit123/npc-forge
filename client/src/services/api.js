@@ -1,7 +1,10 @@
 const getApiBase = () => {
   const envUrl = import.meta.env.VITE_API_URL;
   if (!envUrl) return '/api';
-  const cleanUrl = envUrl.replace(/\/+$/, '');
+  let cleanUrl = envUrl.trim().replace(/\/+$/, '');
+  if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://') && !cleanUrl.startsWith('/')) {
+    cleanUrl = `/${cleanUrl}`;
+  }
   return cleanUrl.endsWith('/api') ? cleanUrl : `${cleanUrl}/api`;
 };
 

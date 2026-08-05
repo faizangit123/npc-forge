@@ -21,7 +21,7 @@ For each outlier, provide:
 2. SPECIFIC numeric adjustment (e.g., "Reduce damage from 9999 to ~850 to be within 1 standard deviation")
 3. IMPACT on gameplay if left unchanged`;
 
-  const stream = await ollamaClient.generate({ prompt: 'Analyze this data', system, stream: true });
+  const stream = await ollamaClient.generate({ prompt: message, system, stream: true });
 
   const stats = { totalItems: parsed.items.length, fields: parsed.numericFields };
   

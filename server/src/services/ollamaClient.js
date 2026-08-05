@@ -37,6 +37,9 @@ class OllamaClient {
   async generate({ prompt, system, model = DEFAULT_MODEL, stream = false }) {
     try {
       const targetModel = await this.resolveModel(model, false);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000); // 12-second timeout
+
       const response = await fetch(`${OLLAMA_BASE_URL}/api/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -46,8 +49,11 @@ class OllamaClient {
           system,
           stream,
           options: { num_predict: 512 }
-        })
+        }),
+        signal: controller.signal
       });
+
+      clearTimeout(timeoutId);
 
       if (!response.ok) {
         throw new Error(`Ollama API returned HTTP ${response.status}: ${response.statusText}`);
@@ -76,7 +82,7 @@ class OllamaClient {
                 clearInterval(timer);
                 controller.close();
               }
-            }, 30);
+            }, 25);
           }
         });
       }
