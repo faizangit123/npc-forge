@@ -1,10 +1,10 @@
 import React, { useState, useRef } from 'react';
-import { MessageSquare, Plus, Trash2, BookOpen, UploadCloud, FilePlus, ChevronDown, ChevronRight } from 'lucide-react';
+import { MessageSquare, Plus, Trash2, BookOpen, UploadCloud, FilePlus, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 export default function Sidebar({
   conversations, activeConversationId, loreDocuments,
   onNewChat, onSelectConversation, onDeleteConversation,
-  onUploadLore, onPasteLore, onDeleteLore
+  onUploadLore, onPasteLore, onDeleteLore, isCollapsed, onToggleCollapse
 }) {
   const [isLoreExpanded, setIsLoreExpanded] = useState(true);
   const fileInputRef = useRef(null);
@@ -31,12 +31,17 @@ export default function Sidebar({
   };
 
   return (
-    <div className="sidebar">
+    <div className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
+      <div className="sidebar-toggle-container" style={{ padding: '8px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end' }}>
+        <button className="btn-icon" onClick={onToggleCollapse} title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}>
+          {isCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+        </button>
+      </div>
       <div className="sidebar-section" style={{ flex: 2, borderBottom: '1px solid var(--border)' }}>
         <div className="sidebar-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div className="header-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <MessageSquare size={13} />
-            <span>Conversations</span>
+            <span className="hide-on-collapse">Conversations</span>
           </div>
           <button id="btn-new-chat" onClick={onNewChat} title="New Chat" className="btn-icon">
             <Plus size={15} />
@@ -51,17 +56,19 @@ export default function Sidebar({
                 className={`list-item ${cid === activeConversationId ? 'active' : ''}`}
                 onClick={() => onSelectConversation(cid)}
               >
-                <div className="list-item-content">
+                <div className="list-item-content hide-on-collapse">
                   <span className="list-item-title">{conv.title || 'New Conversation'}</span>
                   <span className="list-item-meta">{timeAgo(conv.updatedAt || conv.createdAt)}</span>
                 </div>
-                <button
-                  className="btn-delete"
-                  onClick={(e) => { e.stopPropagation(); onDeleteConversation(cid); }}
-                  title="Delete conversation"
-                >
-                  <Trash2 size={13} />
-                </button>
+                {!isCollapsed && (
+                  <button
+                    className="btn-delete"
+                    onClick={(e) => { e.stopPropagation(); onDeleteConversation(cid); }}
+                    title="Delete conversation"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                )}
               </div>
             );
           })}
@@ -75,17 +82,17 @@ export default function Sidebar({
         <div
           className="sidebar-header"
           style={{ cursor: 'pointer' }}
-          onClick={() => setIsLoreExpanded(!isLoreExpanded)}
+          onClick={() => !isCollapsed && setIsLoreExpanded(!isLoreExpanded)}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div className="header-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <BookOpen size={13} />
-            <span>Lore Library</span>
-            <span className="count-badge">{loreDocuments.length}</span>
+            <span className="hide-on-collapse">Lore Library</span>
+            <span className="count-badge hide-on-collapse">{loreDocuments.length}</span>
           </div>
-          {isLoreExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          {!isCollapsed && (isLoreExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
         </div>
 
-        {isLoreExpanded && (
+        {isLoreExpanded && !isCollapsed && (
           <>
             <div className="lore-actions">
               <input

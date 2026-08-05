@@ -4,7 +4,7 @@ import ToolBadge from './ToolBadge';
 import RetrievalConfidence from './RetrievalConfidence';
 import { BookOpen, ShieldCheck, FileWarning, Scale, Bot } from 'lucide-react';
 
-export default function ChatWindow({ messages, isLoading, streamingContent, streamingTool, streamingMetadata }) {
+export default function ChatWindow({ messages, isLoading, streamingContent, streamingTool, streamingMetadata, onRetry }) {
   const endOfMessagesRef = useRef(null);
 
   useEffect(() => {
@@ -72,7 +72,7 @@ export default function ChatWindow({ messages, isLoading, streamingContent, stre
       ) : (
         <>
           {messages.map((msg) => (
-            <MessageBubble key={msg._id || msg.id} message={msg} />
+            <MessageBubble key={msg._id || msg.id} message={msg} onRetry={onRetry} />
           ))}
 
           {(streamingContent || streamingTool) && (

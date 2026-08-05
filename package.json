@@ -13,7 +13,7 @@
     "dev:client": "npm run dev --workspace=client",
     "install:all": "npm install",
     "seed-demo": "node scripts/seed-demo.js",
-    "build": "npm run build --workspace=client"
+    "build": "npm run build --workspaces --if-present"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

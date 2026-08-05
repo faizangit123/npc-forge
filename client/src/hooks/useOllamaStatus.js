@@ -7,20 +7,24 @@ export function useOllamaStatus() {
     models: [],
     activeModel: 'Loading...',
     embeddingStatus: 'Unknown',
-    isLoading: true
+    isLoading: true,
+    isWarmingUp: false
   });
 
   useEffect(() => {
     let mounted = true;
 
+    let timeoutId;
+
     async function checkHealth() {
       const data = await api.getHealth();
       if (!mounted) return;
       
+      let nextInterval = 10000;
+
       if (data.status === 'ok') {
         const ollamaOnline = data.ollama?.available || false;
         const models = data.ollama?.models || [];
-        // Find the generation model (not embed)
         const genModel = models.find(m => !m.includes('embed') && !m.includes('nomic')) || models[0] || 'none';
         const embLabel = data.embeddingService?.label?.text || 'Unknown';
         
@@ -29,18 +33,23 @@ export function useOllamaStatus() {
           models,
           activeModel: genModel,
           embeddingStatus: embLabel,
-          isLoading: false
+          isLoading: false,
+          isWarmingUp: !ollamaOnline
         });
+
+        if (!ollamaOnline) nextInterval = 3000;
       } else {
-        setStatus(s => ({ ...s, isConnected: false, isLoading: false }));
+        setStatus(s => ({ ...s, isConnected: false, isLoading: false, isWarmingUp: true }));
+        nextInterval = 3000;
       }
+
+      timeoutId = setTimeout(checkHealth, nextInterval);
     }
 
     checkHealth();
-    const interval = setInterval(checkHealth, 10000);
     return () => {
       mounted = false;
-      clearInterval(interval);
+      clearTimeout(timeoutId);
     };
   }, []);
 

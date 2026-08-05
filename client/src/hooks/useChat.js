@@ -45,7 +45,11 @@ export function useChat() {
     setStreamingMetadata(null);
 
     try {
-      const response = await api.sendChatMessage(conversationId, text, attachments);
+      const abortController = new AbortController();
+      const timeoutId = setTimeout(() => abortController.abort(), 90000);
+
+      const response = await api.sendChatMessage(conversationId, text, attachments, abortController.signal);
+      clearTimeout(timeoutId);
 
       if (!response.ok) {
         throw new Error(`Server error: ${response.status}`);
@@ -160,13 +164,17 @@ export function useChat() {
 
     } catch (e) {
       console.error('Chat error:', e);
+      const isTimeout = e.name === 'AbortError' || e.message?.includes('timeout');
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: `Error: ${e.message}. Make sure Ollama is running and the model is loaded.`,
+        content: isTimeout ? 'Request timed out after 90 seconds. The model might be taking too long to generate.' : `Error: ${e.message}`,
+        isError: true,
+        retryPayload: { text, attachments },
         _id: 'error-' + Date.now()
       }]);
       setStreamingContent('');
       setStreamingTool(null);
+      setStreamingMetadata(null);
     } finally {
       setIsLoading(false);
     }

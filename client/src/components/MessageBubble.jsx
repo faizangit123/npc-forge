@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import ToolBadge from './ToolBadge';
 import RetrievalConfidence from './RetrievalConfidence';
-import { AlertTriangle, CheckCircle2, FileText, FileWarning, Scale, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileText, FileWarning, Scale, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
 
-export default function MessageBubble({ message }) {
+export default function MessageBubble({ message, onRetry }) {
   const [showCitations, setShowCitations] = useState(false);
   const isUser = message.role === 'user';
 
@@ -14,6 +14,16 @@ export default function MessageBubble({ message }) {
       </div>
     );
   }
+
+  const renderInline = (text) => {
+    const boldParts = text.split(/(\*\*.*?\*\*)/g);
+    return boldParts.map((bp, j) => {
+      if (bp.startsWith('**') && bp.endsWith('**')) {
+        return <strong key={j}>{bp.slice(2, -2)}</strong>;
+      }
+      return <span key={j}>{bp}</span>;
+    });
+  };
 
   const renderContent = (content) => {
     if (!content) return null;
@@ -26,22 +36,103 @@ export default function MessageBubble({ message }) {
         return <pre key={i}><code>{code}</code></pre>;
       }
 
-      const boldParts = part.split(/(\*\*.*?\*\*)/g);
-      return (
-        <span key={i}>
-          {boldParts.map((bp, j) => {
-            if (bp.startsWith('**') && bp.endsWith('**')) {
-              return <strong key={j}>{bp.slice(2, -2)}</strong>;
-            }
-            return bp.split('\n').map((line, k) => (
-              <React.Fragment key={k}>
-                {line}
-                {k < bp.split('\n').length - 1 && <br />}
-              </React.Fragment>
-            ));
-          })}
-        </span>
-      );
+      const lines = part.split('\n');
+      const blocks = [];
+      let currentList = null;
+      let currentParagraph = [];
+
+      const flushParagraph = () => {
+        if (currentParagraph.length > 0) {
+          blocks.push(
+            <p key={blocks.length} className="md-paragraph">
+              {currentParagraph.map((line, idx) => (
+                <React.Fragment key={idx}>
+                  {renderInline(line)}
+                  {idx < currentParagraph.length - 1 && <br />}
+                </React.Fragment>
+              ))}
+            </p>
+          );
+          currentParagraph = [];
+        }
+      };
+
+      const flushList = () => {
+        if (currentList) {
+          const ListTag = currentList.type === 'ul' ? 'ul' : 'ol';
+          blocks.push(
+            <ListTag key={blocks.length} className="md-list">
+              {currentList.items.map((item, idx) => (
+                <li key={idx}>{renderInline(item)}</li>
+              ))}
+            </ListTag>
+          );
+          currentList = null;
+        }
+      };
+
+      for (let j = 0; j < lines.length; j++) {
+        const line = lines[j];
+        const trimmed = line.trim();
+
+        if (trimmed === '') {
+          flushParagraph();
+          flushList();
+          continue;
+        }
+
+        if (trimmed.startsWith('### ')) {
+          flushParagraph(); flushList();
+          blocks.push(<h3 key={blocks.length} className="md-heading md-h3">{renderInline(trimmed.slice(4))}</h3>);
+          continue;
+        }
+        if (trimmed.startsWith('## ')) {
+          flushParagraph(); flushList();
+          blocks.push(<h2 key={blocks.length} className="md-heading md-h2">{renderInline(trimmed.slice(3))}</h2>);
+          continue;
+        }
+
+        const ulMatch = trimmed.match(/^[-*]\s+(.*)/);
+        if (ulMatch) {
+          flushParagraph();
+          if (!currentList || currentList.type !== 'ul') {
+            flushList();
+            currentList = { type: 'ul', items: [] };
+          }
+          currentList.items.push(ulMatch[1]);
+          continue;
+        }
+
+        const olMatch = trimmed.match(/^\d+\.\s+(.*)/);
+        if (olMatch) {
+          flushParagraph();
+          if (!currentList || currentList.type !== 'ol') {
+            flushList();
+            currentList = { type: 'ol', items: [] };
+          }
+          currentList.items.push(olMatch[1]);
+          continue;
+        }
+
+        const speakerMatch = trimmed.match(/^([A-Z][a-zA-Z0-9\s]+):\s+(.*)/);
+        if (speakerMatch && !currentList && currentParagraph.length === 0) {
+           flushList();
+           blocks.push(
+             <div key={blocks.length} className="speaker-block">
+               <span className="speaker-name">{speakerMatch[1]}:</span> {renderInline(speakerMatch[2])}
+             </div>
+           );
+           continue;
+        }
+
+        flushList();
+        currentParagraph.push(line);
+      }
+      
+      flushParagraph();
+      flushList();
+
+      return <React.Fragment key={i}>{blocks}</React.Fragment>;
     });
   };
 
@@ -178,6 +269,29 @@ export default function MessageBubble({ message }) {
 
     return null;
   };
+
+  if (message.isError) {
+    return (
+      <div className="message-container message-assistant" style={{ animation: 'fadeIn 0.3s ease' }}>
+        <div className="message-content" style={{ color: 'var(--color-error)', background: 'rgba(239, 68, 68, 0.1)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <AlertTriangle size={18} />
+            <strong>Error</strong>
+          </div>
+          <p>{message.content}</p>
+          {message.retryPayload && onRetry && (
+            <button 
+              className="btn-secondary btn-sm" 
+              style={{ marginTop: '12px', display: 'inline-flex', gap: '6px' }}
+              onClick={() => onRetry(message.retryPayload)}
+            >
+              <RefreshCw size={14} /> Retry
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="message-container message-assistant" style={{ animation: 'fadeIn 0.3s ease' }}>

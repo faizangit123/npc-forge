@@ -6,12 +6,23 @@ import StatusBar from './components/StatusBar';
 import LorePasteModal from './components/LorePasteModal';
 import { useChat } from './hooks/useChat';
 import { api } from './services/api';
-import { Cpu } from 'lucide-react';
+import { Cpu, Menu } from 'lucide-react';
 
 export default function App() {
   const [conversations, setConversations] = useState([]);
   const [loreDocuments, setLoreDocuments] = useState([]);
   const [isPasteModalOpen, setIsPasteModalOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(window.innerWidth < 768);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 768) {
+        setIsSidebarCollapsed(true);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const {
     messages, isLoading, streamingContent, streamingTool, streamingMetadata,
@@ -80,8 +91,15 @@ export default function App() {
     setTimeout(refreshConversations, 500);
   };
 
+  const handleRetry = async (payload) => {
+    if (payload && payload.text) {
+      await sendMessage(payload.text, payload.attachments);
+      setTimeout(refreshConversations, 500);
+    }
+  };
+
   return (
-    <div className="app-container">
+    <div className={`app-container ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <Sidebar
         conversations={conversations}
         activeConversationId={conversationId}
@@ -92,11 +110,16 @@ export default function App() {
         onUploadLore={handleUploadLore}
         onPasteLore={() => setIsPasteModalOpen(true)}
         onDeleteLore={handleDeleteLore}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
       />
 
       <div className="main-content">
         <div className="top-bar">
           <div className="brand">
+            <button className="btn-icon mobile-menu-btn" onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}>
+              <Menu size={20} />
+            </button>
             <Cpu className="brand-icon-svg" size={20} />
             <span className="brand-text">NPC Forge</span>
             <span className="brand-tag">LOCAL AI</span>
@@ -110,6 +133,7 @@ export default function App() {
           streamingContent={streamingContent}
           streamingTool={streamingTool}
           streamingMetadata={streamingMetadata}
+          onRetry={handleRetry}
         />
 
         <ChatInput

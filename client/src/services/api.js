@@ -1,4 +1,4 @@
-const API_BASE = '/api';
+const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 export const api = {
   async getHealth() {
@@ -50,11 +50,12 @@ export const api = {
     } catch (e) {}
   },
 
-  async sendChatMessage(conversationId, message, attachments = []) {
+  async sendChatMessage(conversationId, message, attachments = [], signal) {
     return fetch(`${API_BASE}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ conversationId, message, attachments })
+      body: JSON.stringify({ conversationId, message, attachments }),
+      signal
     });
   },
 

@@ -13,7 +13,22 @@ const chatRoutes = require('./routes/chat');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(cors({ origin: true }));
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:5174',
+  ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : [])
+];
+
+app.use(cors({
+  origin: function(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true
+}));
 app.use(express.json({ limit: '10mb' }));
 
 app.use('/api/health', healthRoutes);
@@ -37,7 +52,6 @@ app.listen(PORT, '0.0.0.0', () => {
     await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/npc-forge', {
       serverSelectionTimeoutMS: 2000
     });
-    console.log('✅ Connected to MongoDB');
     await vectorStore.loadAll();
   } catch (error) {
     console.warn('⚠️ MongoDB connection warning:', error.message);
