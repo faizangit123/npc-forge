@@ -17,12 +17,18 @@ export function useOllamaStatus() {
       const data = await api.getHealth();
       if (!mounted) return;
       
-      if (data.status === 'ok' || data.status === 'ready') {
+      if (data.status === 'ok') {
+        const ollamaOnline = data.ollama?.available || false;
+        const models = data.ollama?.models || [];
+        // Find the generation model (not embed)
+        const genModel = models.find(m => !m.includes('embed') && !m.includes('nomic')) || models[0] || 'none';
+        const embLabel = data.embeddingService?.label?.text || 'Unknown';
+        
         setStatus({
-          isConnected: true,
-          models: data.models || [],
-          activeModel: data.activeModel || 'llama3',
-          embeddingStatus: data.embeddingStatus || 'Ready',
+          isConnected: ollamaOnline,
+          models,
+          activeModel: genModel,
+          embeddingStatus: embLabel,
           isLoading: false
         });
       } else {
