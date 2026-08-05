@@ -50,11 +50,12 @@ class OllamaClient {
           system,
           stream,
           options: {
-            num_predict: 384,
-            num_thread: 8,
-            temperature: 0.7,
-            top_k: 40,
-            top_p: 0.9
+            num_predict: 256,
+            num_thread: 12,
+            num_ctx: 2048,
+            temperature: 0.6,
+            top_k: 30,
+            top_p: 0.85
           }
         }),
         signal: controller.signal

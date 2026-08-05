@@ -35,15 +35,18 @@ class EmbeddingService {
     
     if (this.provider === 'ollama') {
       try {
-        const { embeddings } = await ollamaClient.embed(text);
-        return embeddings[0]; // Assuming single array return
+        // Race Ollama embedding against a 150ms fast timeout to prevent model-swapping stall
+        const embedPromise = ollamaClient.embed(text).then(res => res?.embeddings?.[0]);
+        const timeoutPromise = new Promise(resolve => setTimeout(() => resolve(null), 150));
+        
+        const result = await Promise.race([embedPromise, timeoutPromise]);
+        if (result) return result;
       } catch (e) {
-        console.error('Ollama embedding failed:', e);
-        return null;
+        // Fallback to TF-IDF on error
       }
     }
     
-    // TF-IDF fallback
+    // Fast TF-IDF fallback (executes in <1ms)
     return this.computeTfIdf(text);
   }
 
