@@ -10,7 +10,8 @@ export default function RetrievalConfidence({ retrievalConfidence }) {
   let filledSegments = 0;
   if (confidenceLevel === 'high') filledSegments = 9;
   else if (confidenceLevel === 'medium') filledSegments = 6;
-  else filledSegments = 3;
+  else if (confidenceLevel === 'low') filledSegments = 3;
+  else filledSegments = 0; // 'none' level
 
   return (
     <div className="retrieval-card">

@@ -92,13 +92,30 @@ router.post('/', async (req, res) => {
 
     // Execute tool
     const context = { vectorStore, embeddingService, ollamaClient };
-    const selectedTool = TOOLS[tool];
-
-    if (!selectedTool) {
-      throw new Error(`Unknown tool: ${tool}`);
+    
+    let result;
+    if (tool === 'general') {
+      const stream = await ollamaClient.generate({ prompt: message, system: 'General Assistant', stream: true });
+      result = {
+        content: null,
+        stream,
+        retrievalConfidence: {
+          avgSimilarity: 0,
+          maxSimilarity: 0,
+          chunksUsed: 0,
+          uniqueDocuments: 0,
+          confidenceLevel: 'none',
+          suggestion: 'General response - no lore retrieval needed'
+        },
+        citations: []
+      };
+    } else {
+      const selectedTool = TOOLS[tool];
+      if (!selectedTool) {
+        throw new Error(`Unknown tool: ${tool}`);
+      }
+      result = await selectedTool.execute(message, context);
     }
-
-    const result = await selectedTool.execute(message, context);
 
     // Build metadata (everything except stream and content)
     const metadata = { ...result };

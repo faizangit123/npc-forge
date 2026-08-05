@@ -90,7 +90,7 @@ class VectorStore {
 
   getRetrievalConfidence(results) {
     if (results.length === 0) {
-      return { avgSimilarity: 0, maxSimilarity: 0, chunksUsed: 0, uniqueDocuments: 0, confidenceLevel: 'low', suggestion: 'Try importing more lore documents for better coverage' };
+      return { avgSimilarity: 0, maxSimilarity: 0, chunksUsed: 0, uniqueDocuments: 0, confidenceLevel: 'none', suggestion: 'No lore documents retrieved.' };
     }
     
     const similarities = results.map(r => r.similarity);

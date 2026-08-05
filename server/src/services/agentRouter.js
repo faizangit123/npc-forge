@@ -19,6 +19,7 @@ function countNumericValues(text) {
 
 function classify(message, attachments = []) {
   let scores = {
+    'general': 0,
     'lore-dialogue': 0,
     'lore-checker': 0,
     'crash-analyzer': 0,
@@ -44,6 +45,14 @@ function classify(message, attachments = []) {
   }
   if (countNumericValues(message) > 15 && (text.includes('damage') || text.includes('cost') || text.includes('speed') || text.includes('hp') || text.includes('stat'))) {
     scores['balance-flagger'] += 50;
+  }
+
+  // Stage 2.5: General Greetings & Help
+  if (/^(hi|hello|hey|greetings)\b/i.test(text)) {
+    scores['general'] += 100;
+  }
+  if (/(what can you do|help|features|commands)\b/i.test(text)) {
+    scores['general'] += 100;
   }
 
   // Stage 3: Direct Phrase Matches (Strong intent signals)
@@ -80,7 +89,7 @@ function classify(message, attachments = []) {
     confidence = 'low';
   } else if (maxScore - runnerUpScore < 20) {
     // Tie-breaker priority: crash > balance > checker > dialogue
-    const priority = { 'crash-analyzer': 4, 'balance-flagger': 3, 'lore-checker': 2, 'lore-dialogue': 1 };
+    const priority = { 'general': 5, 'crash-analyzer': 4, 'balance-flagger': 3, 'lore-checker': 2, 'lore-dialogue': 1 };
     const tied = sorted.filter(s => maxScore - s[1] < 20);
     tied.sort((a, b) => priority[b[0]] - priority[a[0]]);
     tool = tied[0][0];
