@@ -36,8 +36,11 @@ export default function RetrievalConfidence({ retrievalConfidence }) {
       </div>
 
       <div style={{ marginTop: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-          <span className="stat-label">Confidence Level: <span style={{color: 'var(--text-primary)', textTransform: 'capitalize'}}>{confidenceLevel}</span></span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+          <span className="stat-label">Confidence Level</span>
+          <span className={`confidence-badge confidence-${confidenceLevel}`}>
+            {confidenceLevel}
+          </span>
         </div>
         <div className="confidence-bar">
           {Array.from({ length: segments }).map((_, i) => (
