@@ -3,7 +3,7 @@ import ToolBadge from './ToolBadge';
 import RetrievalConfidence from './RetrievalConfidence';
 import { AlertTriangle, CheckCircle2, FileText, FileWarning, Scale, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
 
-export default function MessageBubble({ message, onRetry }) {
+export default function MessageBubble({ message, onRetry, isStreaming = false }) {
   const [showCitations, setShowCitations] = useState(false);
   const isUser = message.role === 'user';
 
@@ -26,11 +26,18 @@ export default function MessageBubble({ message, onRetry }) {
   };
 
   const renderContent = (content) => {
-    if (!content) return null;
+    if (!content && !isStreaming) return null;
+    if (!content && isStreaming) {
+      return (
+        <span className="thinking-dots">
+          <span>●</span><span>●</span><span>●</span>
+        </span>
+      );
+    }
 
     const parts = content.split(/(```[\s\S]*?```)/g);
 
-    return parts.map((part, i) => {
+    const renderedParts = parts.map((part, i) => {
       if (part.startsWith('```') && part.endsWith('```')) {
         const code = part.slice(3, -3).replace(/^[a-z]*\n/, '');
         return <pre key={i}><code>{code}</code></pre>;
@@ -134,6 +141,13 @@ export default function MessageBubble({ message, onRetry }) {
 
       return <React.Fragment key={i}>{blocks}</React.Fragment>;
     });
+
+    return (
+      <>
+        {renderedParts}
+        {isStreaming && <span className="cursor-blink">▎</span>}
+      </>
+    );
   };
 
   const renderMetadata = () => {

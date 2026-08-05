@@ -76,34 +76,27 @@ export default function ChatWindow({ messages, isLoading, streamingContent, stre
           ))}
 
           {(streamingContent || streamingTool) && (
-            <div className="message-container message-assistant" style={{ animation: 'fadeIn 0.3s ease' }}>
-              {streamingTool && <ToolBadge tool={streamingTool?.tool || streamingTool} />}
-              <div className="message-content">
-                {streamingContent ? (
-                  <>
-                    {streamingContent}
-                    <span className="cursor-blink">▎</span>
-                  </>
-                ) : (
-                  <span className="thinking-dots">
-                    <span>●</span><span>●</span><span>●</span>
-                  </span>
-                )}
-              </div>
-              {streamingMetadata?.retrievalConfidence && (
-                <RetrievalConfidence retrievalConfidence={streamingMetadata.retrievalConfidence} />
-              )}
-            </div>
+            <MessageBubble
+              message={{
+                role: 'assistant',
+                content: streamingContent,
+                toolUsed: streamingTool?.tool || streamingTool,
+                toolMetadata: streamingMetadata || {}
+              }}
+              isStreaming={true}
+            />
           )}
 
           {isLoading && !streamingContent && !streamingTool && (
-            <div className="message-container message-assistant">
-              <div className="message-content">
-                <span className="thinking-dots">
-                  <span>●</span><span>●</span><span>●</span>
-                </span>
-              </div>
-            </div>
+            <MessageBubble
+              message={{
+                role: 'assistant',
+                content: '',
+                toolUsed: null,
+                toolMetadata: {}
+              }}
+              isStreaming={true}
+            />
           )}
           <div ref={endOfMessagesRef} />
         </>
