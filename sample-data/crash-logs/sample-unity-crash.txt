@@ -1,0 +1,13 @@
+[2024-03-15 14:32:07.445] ERROR: Unhandled Exception
+NullReferenceException: Object reference not set to an instance of an object
+  at NPCDialogueSystem.StartConversation (System.String npcId) [0x00023] in /Assets/Scripts/NPC/NPCDialogueSystem.cs:47
+  at QuestManager.TriggerDialogue (NPCData npc, QuestState state) [0x00015] in /Assets/Scripts/Quests/QuestManager.cs:128
+  at PlayerInteraction.OnInteract (UnityEngine.GameObject target) [0x00042] in /Assets/Scripts/Player/PlayerInteraction.cs:73
+  at UnityEngine.Events.UnityEvent.Invoke () [0x00000] in <builtin>:0
+
+Context: Player attempted to interact with NPC 'merchant_03' in zone 'market_district'
+NPC component was not initialized - DialogueTree reference is null
+Last known good state: NPC was loaded from save file but dialogue assets were not pre-loaded
+
+[2024-03-15 14:32:07.446] WARNING: DialogueTree asset 'merchant_03_dialogue' not found in AssetBundle 'npc_dialogues'
+[2024-03-15 14:32:07.447] ERROR: AssetBundle 'npc_dialogues' was never loaded - missing call to AssetManager.PreloadBundle()

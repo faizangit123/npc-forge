@@ -1,0 +1,92 @@
+[
+  {
+    "name": "Iron Sword",
+    "type": "melee",
+    "damage": 45,
+    "speed": 1.2,
+    "cost": 100,
+    "weight": 3.5,
+    "critChance": 0.05
+  },
+  {
+    "name": "Steel Longsword",
+    "type": "melee",
+    "damage": 60,
+    "speed": 1.1,
+    "cost": 250,
+    "weight": 4.0,
+    "critChance": 0.08
+  },
+  {
+    "name": "Oak Shortbow",
+    "type": "ranged",
+    "damage": 35,
+    "speed": 1.5,
+    "cost": 120,
+    "weight": 2.0,
+    "critChance": 0.10
+  },
+  {
+    "name": "Mithril Dagger",
+    "type": "melee",
+    "damage": 30,
+    "speed": 1.8,
+    "cost": 300,
+    "weight": 1.0,
+    "critChance": 0.15
+  },
+  {
+    "name": "Warhammer of Ashes",
+    "type": "melee",
+    "damage": 85,
+    "speed": 0.8,
+    "cost": 500,
+    "weight": 8.5,
+    "critChance": 0.05
+  },
+  {
+    "name": "Frostbite Spear",
+    "type": "polearm",
+    "damage": 55,
+    "speed": 1.2,
+    "cost": 350,
+    "weight": 4.5,
+    "critChance": 0.07
+  },
+  {
+    "name": "Flame Warden Axe",
+    "type": "melee",
+    "damage": 70,
+    "speed": 0.9,
+    "cost": 420,
+    "weight": 6.0,
+    "critChance": 0.06
+  },
+  {
+    "name": "World Splitter Greatsword",
+    "type": "melee",
+    "damage": 9999,
+    "speed": 1.0,
+    "cost": 5000,
+    "weight": 10.0,
+    "critChance": 0.10
+  },
+  {
+    "name": "Godhand Stiletto",
+    "type": "melee",
+    "damage": 250,
+    "speed": 2.0,
+    "cost": 1,
+    "weight": 0.5,
+    "critChance": 0.20
+  },
+  {
+    "name": "Laser Scythe of Fate",
+    "type": "polearm",
+    "damage": 40,
+    "speed": 1.4,
+    "cost": 400,
+    "weight": 2.0,
+    "critChance": 0.95
+  }
+]
