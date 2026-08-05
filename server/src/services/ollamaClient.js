@@ -49,7 +49,13 @@ class OllamaClient {
           prompt,
           system,
           stream,
-          options: { num_predict: 512 }
+          options: {
+            num_predict: 384,
+            num_thread: 8,
+            temperature: 0.7,
+            top_k: 40,
+            top_p: 0.9
+          }
         }),
         signal: controller.signal
       });
@@ -72,7 +78,7 @@ class OllamaClient {
         const encoder = new TextEncoder();
         return new ReadableStream({
           start(controller) {
-            // Stream in small natural chunks
+            // Stream in small natural chunks rapidly
             const parts = smartResponse.match(/.{1,15}/g) || [smartResponse];
             let i = 0;
             const timer = setInterval(() => {
@@ -83,7 +89,7 @@ class OllamaClient {
                 clearInterval(timer);
                 controller.close();
               }
-            }, 25);
+            }, 12);
           }
         });
       }

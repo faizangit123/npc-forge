@@ -3,18 +3,28 @@ import { BookOpen, X, FileText, Database, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 
 export default function LoreDetailModal({ doc, onClose, onDelete }) {
-  const [docDetail, setDocDetail] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [docDetail, setDocDetail] = useState(doc);
+  const [loading, setLoading] = useState(!doc?.originalText);
 
   useEffect(() => {
     if (!doc) return;
+    setDocDetail(doc);
+    if (doc.originalText) {
+      setLoading(false);
+      return;
+    }
+
+    let isMounted = true;
     const fetchDetail = async () => {
       setLoading(true);
       const data = await api.getLoreDocument(doc._id || doc.id);
-      setDocDetail(data || doc);
-      setLoading(false);
+      if (isMounted) {
+        setDocDetail(data || doc);
+        setLoading(false);
+      }
     };
     fetchDetail();
+    return () => { isMounted = false; };
   }, [doc]);
 
   if (!doc) return null;

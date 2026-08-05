@@ -108,14 +108,10 @@ router.post('/documents', upload.single('file'), async (req, res) => {
 router.get('/documents', async (req, res) => {
   try {
     if (mongoose.connection.readyState === 1) {
-      const docs = await LoreDocument.find({}, '-originalText').sort('-uploadedAt');
+      const docs = await LoreDocument.find({}).sort('-uploadedAt');
       res.json(docs);
     } else {
-      const docs = Array.from(inMemoryDocs.values()).map(d => {
-        const copy = { ...d };
-        delete copy.originalText;
-        return copy;
-      });
+      const docs = Array.from(inMemoryDocs.values());
       res.json(docs);
     }
   } catch (err) {
