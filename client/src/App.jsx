@@ -122,6 +122,10 @@ export default function App() {
         </div>
       )}
 
+      {!isSidebarCollapsed && (
+        <div className="mobile-overlay" onClick={() => setIsSidebarCollapsed(true)} />
+      )}
+
       <Sidebar
         conversations={conversations}
         activeConversationId={conversationId}
