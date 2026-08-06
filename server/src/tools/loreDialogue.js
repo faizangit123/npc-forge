@@ -29,17 +29,18 @@ async function execute(message, { ollamaClient }) {
     });
   }
 
-  const system = `You are an expert RPG narrative designer and NPC dialogue writer. Write vivid, atmospheric, lore-grounded character dialogue.
+  const system = `You are an expert RPG narrative designer and lead dialogue writer. Write rich, atmospheric, immersive character dialogue (target 200-250 words).
 
 ${results.length > 0 ? `Canonical Lore Context:
 ${loreContext}---
 
 Instructions:
+- Write a complete 3-4 turn dialogue exchange between the NPC and the traveler/interlocutor
 - Format speaker names in bold, e.g. **Character Name**: "Dialogue text..."
-- Include subtle atmospheric stage directions in italics, e.g. *(adjusts cloak as the wind howls)*
-- Weave specific facts, places, or events from the lore context into the dialogue
-- Keep the dialogue engaging and atmospheric (120-150 words max)
-- At the end, add a line: **Lore Grounding:** [Document Name, Passage X]` : `Write rich, atmospheric NPC dialogue. Format speaker names in bold and actions in italics.`}`;
+- Include rich environmental descriptions and stage directions in italics, e.g. *(adjusts dark violet robes as ancient ambient crystals hum overhead)*
+- Seamlessly weave specific places, historical events, and canonical details from the lore context above into the dialogue
+- Provide a deep, compelling interaction that feels like an AAA RPG cutscene dialogue
+- At the end, add: **Lore Grounding:** [Document Name, Passage X]` : `Write rich, atmospheric NPC dialogue (200-250 words) with 3-4 dialogue turns, speaker names in bold, and actions in italics.`}`;
 
   // 5. Generate with streaming
   const stream = await ollamaClient.generate({ prompt: message, system, stream: true });
