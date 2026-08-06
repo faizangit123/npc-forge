@@ -191,7 +191,7 @@ class OllamaClient {
   async isAvailable() {
     try {
       const models = await this.listModels();
-      return models && models.length >= 0;
+      return Array.isArray(models) && models.length > 0;
     } catch {
       return false;
     }
