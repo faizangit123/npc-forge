@@ -29,14 +29,17 @@ async function execute(message, { ollamaClient }) {
     });
   }
 
-  const system = `You are an NPC dialogue writer for a fantasy game. Keep responses concise — 100 words max.
+  const system = `You are an expert RPG narrative designer and NPC dialogue writer. Write vivid, atmospheric, lore-grounded character dialogue.
 
-${results.length > 0 ? `Relevant lore from the game's canon:\n${loreContext}---\n\nRules:
-- Write 2-3 dialogue exchanges maximum, not more
-- Ground dialogue in specific details from the lore passages above
-- After the dialogue, add a brief "Sources:" line listing which passages you used (e.g., "Sources: Aetherium_Chronicles Passage 2, factions Passage 1")
-- NEVER contradict established facts
-- Keep it vivid but short` : `No lore documents loaded. Write creative dialogue but keep it brief (2-3 exchanges). Note: upload lore documents for grounded generation.`}`;
+${results.length > 0 ? `Canonical Lore Context:
+${loreContext}---
+
+Instructions:
+- Format speaker names in bold, e.g. **Character Name**: "Dialogue text..."
+- Include subtle atmospheric stage directions in italics, e.g. *(adjusts cloak as the wind howls)*
+- Weave specific facts, places, or events from the lore context into the dialogue
+- Keep the dialogue engaging and atmospheric (120-150 words max)
+- At the end, add a line: **Lore Grounding:** [Document Name, Passage X]` : `Write rich, atmospheric NPC dialogue. Format speaker names in bold and actions in italics.`}`;
 
   // 5. Generate with streaming
   const stream = await ollamaClient.generate({ prompt: message, system, stream: true });

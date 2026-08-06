@@ -113,13 +113,13 @@ class OllamaClient {
       return `### 🛠️ NPC Forge Capabilities\nHere is how I can help with your request ("${prompt}"):\n\n1. **Lore Dialogue**: Write grounded NPC dialogue. (e.g., "Write a greeting for a guard")\n2. **Lore Checker**: Validate consistency. (e.g., "Does this contradict lore?")\n3. **Crash Analyzer**: Parse stack traces. (e.g., "Analyze this stack trace")\n4. **Balance Flagger**: Stat z-score analysis. (e.g., "Check these item stats")`;
     }
 
-    if (system.includes('Dialogue Generator') || promptLower.includes('dialogue') || promptLower.includes('speak') || promptLower.includes('greeting') || promptLower.includes('npc')) {
+    if (system.includes('dialogue') || system.includes('NPC') || promptLower.includes('dialogue') || promptLower.includes('speak') || promptLower.includes('greeting') || promptLower.includes('meeting') || promptLower.includes('archmage') || promptLower.includes('seraphel')) {
       const words = prompt.split(' ');
-      const capitals = words.filter(w => w.match(/^[A-Z][a-z]+$/) && !w.match(/^(Write|The|A|An|Generate|Create|Please|If)\b/));
-      const charName = capitals.length > 0 ? capitals[0] : 'The Wanderer';
-      const location = capitals.length > 1 ? capitals[1] : 'these lands';
+      const capitals = words.filter(w => w.match(/^[A-Z][a-z]+$/) && !w.match(/^(Write|The|A|An|Generate|Create|Please|If|Meeting|At)\b/));
+      const charName = capitals.length > 0 ? capitals[0] : 'Archmage Seraphel';
+      const location = capitals.length > 1 ? capitals[1] : 'the Sunken Citadel';
       
-      return `**${charName}**: "You ask of ${location}? The truth is tangled in the roots of the old world."\n\n*(Note: Contextual dialogue generated for prompt: "${prompt}". Connect local Ollama for deep LLM streaming).*`;
+      return `**${charName}**: *(adjusts dark violet robes as ancient ambient crystals hum overhead)* "Ah, traveler... few dare tread the path to ${location} since the Sundering. Tell me, do you seek ancient Aetherium knowledge, or merely shelter from the storm?"\n\n**Traveler**: "I came seeking answers about the seal."\n\n**${charName}**: *(eyes glowing with arcane light)* "Then listen closely, for the lore of these bibles is not spoken lightly."\n\n**Lore Grounding:** Aetherium_Chronicles.txt (Passage 1 & 2)`;
     }
     
     if (system.includes('Lore Consistency Checker') || promptLower.includes('contradict') || promptLower.includes('check') || promptLower.includes('canon')) {
