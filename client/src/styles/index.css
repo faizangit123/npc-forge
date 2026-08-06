@@ -138,14 +138,40 @@ code, pre, .mono {
 }
 
 .sidebar.collapsed {
-  width: 60px;
-  min-width: 60px;
+  width: 68px;
+  min-width: 68px;
 }
 .sidebar.collapsed .hide-on-collapse { display: none !important; }
 .sidebar.collapsed .sidebar-top-bar {
-  justify-content: space-around;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
   padding: 10px 4px;
-  gap: 4px;
+  gap: 6px;
+  width: 100%;
+}
+.sidebar.collapsed .sidebar-toggle-btn,
+.sidebar.collapsed .btn-new-chat-icon {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+}
+.sidebar.collapsed .btn-new-chat-icon {
+  background: rgba(139, 92, 246, 0.2);
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  color: #e9d5ff;
+}
+.sidebar.collapsed .btn-new-chat-icon:hover {
+  background: rgba(139, 92, 246, 0.4);
+  border-color: rgba(139, 92, 246, 0.7);
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.3);
 }
 .sidebar.collapsed .sidebar-section-header {
   justify-content: center;
