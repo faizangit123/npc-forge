@@ -54,6 +54,7 @@ export default function App() {
 
   const handleNewChat = () => {
     clearChat();
+    showToast('Started new conversation');
   };
 
   const handleSelectConversation = (id) => {

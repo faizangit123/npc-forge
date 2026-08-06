@@ -40,10 +40,14 @@ export default function Sidebar({
     <div className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
       {/* Toggle + New Chat Header */}
       <div className="sidebar-top-bar">
-        <button className="btn-icon sidebar-toggle-btn" onClick={onToggleCollapse} title={isCollapsed ? 'Expand' : 'Collapse'}>
+        <button className="btn-icon sidebar-toggle-btn" onClick={onToggleCollapse} title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}>
           {isCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
         </button>
-        {!isCollapsed && (
+        {isCollapsed ? (
+          <button className="btn-icon btn-new-chat-icon" onClick={onNewChat} title="New Chat">
+            <Plus size={16} />
+          </button>
+        ) : (
           <button className="btn-new-chat-main" onClick={onNewChat} title="New Chat">
             <Plus size={14} />
             <span>New Chat</span>

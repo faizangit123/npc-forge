@@ -81,8 +81,8 @@ class OllamaClient {
         const encoder = new TextEncoder();
         return new ReadableStream({
           start(controller) {
-            // Stream in natural chunks rapidly
-            const parts = smartResponse.match(/.{1,25}/g) || [smartResponse];
+            // Stream in natural chunks at a smooth readable speed
+            const parts = smartResponse.match(/.{1,16}/g) || [smartResponse];
             let i = 0;
             const timer = setInterval(() => {
               if (i < parts.length) {
@@ -92,7 +92,7 @@ class OllamaClient {
                 clearInterval(timer);
                 controller.close();
               }
-            }, 6);
+            }, 10);
           }
         });
       }
