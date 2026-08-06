@@ -3,22 +3,26 @@ const parsers = require('../utils/parsers');
 async function execute(message, { ollamaClient }) {
   const parsed = parsers.parseCrashLog(message);
   
-  const system = `You are a game development debugging assistant. Analyze this crash log and provide actionable debugging advice.
+  const system = `You are a concise game crash debugging assistant. Keep your entire response under 150 words.
 
-Parsed Error Patterns:
-${JSON.stringify(parsed.patterns, null, 2)}
+Parsed Error: ${JSON.stringify(parsed.patterns, null, 2)}
+Stack Trace: ${JSON.stringify(parsed.stackFrames, null, 2)}
+Raw: ${parsed.rawText.substring(0, 1000)}
 
-Stack Trace:
-${JSON.stringify(parsed.stackFrames, null, 2)}
+Respond in EXACTLY this format:
 
-Raw Log:
-${parsed.rawText.substring(0, 2000)}
+**ROOT CAUSE:** One sentence explaining the crash.
 
-Provide:
-1. LIKELY ROOT CAUSE: What is most likely causing this crash?
-2. AFFECTED SYSTEMS: Which game systems are involved?
-3. DEBUGGING STEPS: Specific steps to investigate and fix (numbered list)
-4. QUICK FIX: If there's a common fix for this pattern, suggest it`;
+**AFFECTED SYSTEMS:** 2-3 bullet points max.
+
+**TOP 3 FIXES:**
+1. [Most likely fix — be specific with code/method names]
+2. [Second fix]
+3. [Third fix]
+
+**QUICK FIX:** One line of pseudocode or a single actionable step.
+
+Be direct. No filler. No introductions.`;
 
   const stream = await ollamaClient.generate({ prompt: message, system, stream: true });
 

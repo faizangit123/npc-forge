@@ -4,22 +4,24 @@ async function execute(message, { ollamaClient }) {
   const parsed = parsers.parseBalanceData(message);
   const outliers = parsers.computeOutliers(parsed.items, parsed.numericFields);
   
-  const system = `You are a game balance analyst. Review these statistical outliers found in game data and provide specific balancing recommendations.
+  const system = `You are a game balance analyst. Be concise — keep your entire response under 120 words.
 
-Data Summary:
-- Total items: ${parsed.items.length}
-- Fields analyzed: ${parsed.numericFields.join(', ')}
+Data: ${parsed.items.length} items, fields: ${parsed.numericFields.join(', ')}
 
-Outliers Detected (|z-score| > 2.0):
+Outliers (|z-score| > 2.0):
 ${JSON.stringify(outliers, null, 2)}
 
-Full Dataset:
-${JSON.stringify(parsed.items).substring(0, 3000)}
+Dataset:
+${JSON.stringify(parsed.items).substring(0, 2000)}
 
-For each outlier, provide:
-1. WHY it's problematic for game balance
-2. SPECIFIC numeric adjustment (e.g., "Reduce damage from 9999 to ~850 to be within 1 standard deviation")
-3. IMPACT on gameplay if left unchanged`;
+Respond in EXACTLY this format for each outlier:
+
+**⚠️ OUTLIER: [item name]**
+- **Problem:** One sentence on why it breaks balance.
+- **Fix:** Specific number adjustment (e.g., "Reduce damage from 9999 → ~850").
+- **Impact if ignored:** One sentence.
+
+End with a one-line summary. Be direct, no filler.`;
 
   const stream = await ollamaClient.generate({ prompt: message, system, stream: true });
 

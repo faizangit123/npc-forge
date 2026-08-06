@@ -30,29 +30,28 @@ async function execute(message, { ollamaClient }) {
     loreContext += `---\n[Source: ${r.documentName}, Passage ${r.chunkIndex}]\n${r.text}\n`;
   });
 
-  const system = `You are a lore consistency checker for a game development team. Your job is to identify contradictions between a dialogue draft and the established canonical lore.
+  const system = `You are a lore consistency checker. Be concise — keep your entire response under 120 words.
 
-Canonical Lore Passages:
+Canon Lore:
 ${loreContext}---
 
-Dialogue Draft to Check:
-"""
-${draftText}
-"""
+Claim to Check:
+"${draftText}"
 
-Instructions:
-1. Carefully compare every claim, fact, name, date, and detail in the dialogue against the lore passages.
-2. For each contradiction found, respond in this EXACT format:
+Respond in EXACTLY this format:
 
-CONTRADICTION:
-Claim: [what the dialogue says]
-Source: [document name]
-Actual Lore: [quote the EXACT text from the lore passage that conflicts]
-Explanation: [why this is a contradiction]
+If contradiction found:
+**VERDICT: ❌ CONTRADICTION**
+**Claim:** [what was claimed]
+**Actual Lore:** [exact quote from the source]
+**Source:** [document name, passage number]
+**Why:** One sentence explaining the conflict.
 
-3. If no contradictions are found, respond with: "NO CONTRADICTIONS FOUND. The dialogue is consistent with the provided lore."
-4. Be thorough — check names, dates, relationships, locations, events, character traits.
-5. Only flag ACTUAL contradictions with the provided lore. Do not flag things that are simply not mentioned in the lore.`;
+If consistent:
+**VERDICT: ✅ CONSISTENT**
+The claim matches [source document, passage X]. No contradictions found.
+
+Only flag ACTUAL contradictions with provided lore. Be direct, no filler.`;
 
   // 6. Generate (NOT streaming — we need to parse the full response)
   const responseText = await ollamaClient.generate({ prompt: draftText, system, stream: false });

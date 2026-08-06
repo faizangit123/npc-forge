@@ -29,14 +29,14 @@ async function execute(message, { ollamaClient }) {
     });
   }
 
-  const system = `You are an NPC dialogue writer for a fantasy game. You must write dialogue that is consistent with the established lore.
+  const system = `You are an NPC dialogue writer for a fantasy game. Keep responses concise — 100 words max.
 
-${results.length > 0 ? `Here are relevant lore passages from the game's canon:\n${loreContext}---\n\nRules:
-- All dialogue MUST be consistent with the lore passages above
-- Reference specific details from the lore to ground the dialogue
-- Match the requested tone and character personality
-- If the lore doesn't cover something, you may improvise but NEVER contradict established facts
-- After the dialogue, list which lore passages you referenced` : `No lore documents are currently loaded. Write creative dialogue but note that there is no canonical lore to reference. Consider uploading lore documents for grounded generation.`}`;
+${results.length > 0 ? `Relevant lore from the game's canon:\n${loreContext}---\n\nRules:
+- Write 2-3 dialogue exchanges maximum, not more
+- Ground dialogue in specific details from the lore passages above
+- After the dialogue, add a brief "Sources:" line listing which passages you used (e.g., "Sources: Aetherium_Chronicles Passage 2, factions Passage 1")
+- NEVER contradict established facts
+- Keep it vivid but short` : `No lore documents loaded. Write creative dialogue but keep it brief (2-3 exchanges). Note: upload lore documents for grounded generation.`}`;
 
   // 5. Generate with streaming
   const stream = await ollamaClient.generate({ prompt: message, system, stream: true });
