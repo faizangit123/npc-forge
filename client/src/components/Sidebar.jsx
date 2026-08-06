@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { MessageSquare, Plus, Trash2, BookOpen, UploadCloud, FilePlus, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { MessageSquare, Plus, Trash2, BookOpen, UploadCloud, FilePlus, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, FileText, Sparkles } from 'lucide-react';
 
 export default function Sidebar({
   conversations, activeConversationId, loreDocuments,
@@ -7,6 +7,7 @@ export default function Sidebar({
   onUploadLore, onPasteLore, onDeleteLore, onSelectLore, isCollapsed, onToggleCollapse
 }) {
   const [isLoreExpanded, setIsLoreExpanded] = useState(true);
+  const [isConvsExpanded, setIsConvsExpanded] = useState(true);
   const fileInputRef = useRef(null);
 
   const handleFileChange = (e) => {
@@ -30,66 +31,101 @@ export default function Sidebar({
     return `${Math.floor(hours / 24)}d ago`;
   };
 
+  const truncateTitle = (title, maxLen = 28) => {
+    if (!title) return 'New Conversation';
+    return title.length > maxLen ? title.slice(0, maxLen) + '…' : title;
+  };
+
   return (
     <div className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
-      <div className="sidebar-toggle-container" style={{ padding: '8px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end' }}>
-        <button className="btn-icon" onClick={onToggleCollapse} title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}>
+      {/* Toggle + New Chat Header */}
+      <div className="sidebar-top-bar">
+        <button className="btn-icon sidebar-toggle-btn" onClick={onToggleCollapse} title={isCollapsed ? 'Expand' : 'Collapse'}>
           {isCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
         </button>
-      </div>
-      <div className="sidebar-section" style={{ flex: 2, borderBottom: '1px solid var(--border)' }}>
-        <div className="sidebar-header">
-          <div className="header-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <MessageSquare size={13} />
-            <span className="hide-on-collapse">Conversations</span>
-          </div>
-          <button id="btn-new-chat" onClick={onNewChat} title="New Chat" className="btn-icon">
-            <Plus size={15} />
+        {!isCollapsed && (
+          <button className="btn-new-chat-main" onClick={onNewChat} title="New Chat">
+            <Plus size={14} />
+            <span>New Chat</span>
           </button>
-        </div>
-        <div className="sidebar-list">
-          {conversations.map(conv => {
-            const cid = getConvId(conv);
-            return (
-              <div
-                key={cid}
-                className={`list-item ${cid === activeConversationId ? 'active' : ''}`}
-                onClick={() => onSelectConversation(cid)}
-              >
-                <div className="list-item-content hide-on-collapse">
-                  <span className="list-item-title">{conv.title || 'New Conversation'}</span>
-                  <span className="list-item-meta">{timeAgo(conv.updatedAt || conv.createdAt)}</span>
-                </div>
-                {!isCollapsed && (
-                  <button
-                    className="btn-delete"
-                    onClick={(e) => { e.stopPropagation(); onDeleteConversation(cid); }}
-                    title="Delete conversation"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          {conversations.length === 0 && (
-            <div className="list-empty">No conversations yet</div>
-          )}
-        </div>
+        )}
       </div>
 
-      <div className="sidebar-section" style={{ flex: 1 }}>
+      {/* Conversations Section */}
+      <div className="sidebar-section sidebar-convs-section">
         <div
-          className="sidebar-header"
-          style={{ cursor: 'pointer' }}
+          className="sidebar-section-header"
+          onClick={() => !isCollapsed && setIsConvsExpanded(!isConvsExpanded)}
+        >
+          <div className="section-label">
+            <MessageSquare size={14} />
+            <span className="hide-on-collapse">Conversations</span>
+            {!isCollapsed && conversations.length > 0 && (
+              <span className="count-badge">{conversations.length}</span>
+            )}
+          </div>
+          {!isCollapsed && (
+            <span className="section-chevron">
+              {isConvsExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </span>
+          )}
+        </div>
+
+        {isConvsExpanded && !isCollapsed && (
+          <div className="sidebar-list">
+            {conversations.length === 0 ? (
+              <div className="list-empty">
+                <Sparkles size={16} style={{ marginBottom: '4px', opacity: 0.5 }} />
+                <span>No conversations yet</span>
+              </div>
+            ) : (
+              conversations.map(conv => {
+                const cid = getConvId(conv);
+                const isActive = cid === activeConversationId;
+                return (
+                  <div
+                    key={cid}
+                    className={`list-item ${isActive ? 'active' : ''}`}
+                    onClick={() => onSelectConversation(cid)}
+                  >
+                    <MessageSquare size={14} className="list-item-icon" />
+                    <div className="list-item-content">
+                      <span className="list-item-title">{truncateTitle(conv.title)}</span>
+                      <span className="list-item-meta">{timeAgo(conv.updatedAt || conv.createdAt)}</span>
+                    </div>
+                    <button
+                      className="btn-delete"
+                      onClick={(e) => { e.stopPropagation(); onDeleteConversation(cid); }}
+                      title="Delete"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Lore Library Section */}
+      <div className="sidebar-section sidebar-lore-section">
+        <div
+          className="sidebar-section-header"
           onClick={() => !isCollapsed && setIsLoreExpanded(!isLoreExpanded)}
         >
-          <div className="header-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <BookOpen size={13} />
+          <div className="section-label">
+            <BookOpen size={14} />
             <span className="hide-on-collapse">Lore Library</span>
-            <span className="count-badge hide-on-collapse">{loreDocuments.length}</span>
+            {!isCollapsed && loreDocuments.length > 0 && (
+              <span className="count-badge lore-badge">{loreDocuments.length}</span>
+            )}
           </div>
-          {!isCollapsed && (isLoreExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
+          {!isCollapsed && (
+            <span className="section-chevron">
+              {isLoreExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </span>
+          )}
         </div>
 
         {isLoreExpanded && !isCollapsed && (
@@ -99,58 +135,62 @@ export default function Sidebar({
                 type="file"
                 ref={fileInputRef}
                 style={{ display: 'none' }}
-                accept=".txt,.md"
+                accept=".txt,.md,.json,.log,.csv"
                 onChange={handleFileChange}
               />
               <button
                 id="btn-upload-lore"
-                className="btn-primary btn-sm"
+                className="btn-lore-action btn-lore-upload"
                 onClick={() => fileInputRef.current?.click()}
               >
-                <UploadCloud size={13} style={{ marginRight: '4px' }} /> Upload
+                <UploadCloud size={13} /> Upload
               </button>
               <button
                 id="btn-paste-lore"
-                className="btn-secondary btn-sm"
+                className="btn-lore-action btn-lore-paste"
                 onClick={onPasteLore}
               >
-                <FilePlus size={13} style={{ marginRight: '4px' }} /> Paste
+                <FilePlus size={13} /> Paste
               </button>
             </div>
 
             <div className="sidebar-list">
-              {loreDocuments.map(doc => {
-                const did = getDocId(doc);
-                const count = doc.chunkCount || 0;
-                return (
-                  <div
-                    key={did}
-                    className="list-item"
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => onSelectLore && onSelectLore(doc)}
-                    title="Click to view document details"
-                  >
-                    <div className="list-item-content">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span className="list-item-title">{doc.filename}</span>
-                        <span className="chunk-tag">[{count} Chunk{count === 1 ? '' : 's'}]</span>
-                      </div>
-                      <span className="list-item-meta">
-                        {Math.round((doc.sizeBytes || 0) / 1024 * 10) / 10} KB
-                      </span>
-                    </div>
-                    <button
-                      className="btn-delete"
-                      onClick={(e) => { e.stopPropagation(); onDeleteLore(did); }}
-                      title="Delete document"
+              {loreDocuments.length === 0 ? (
+                <div className="list-empty">
+                  <FileText size={16} style={{ marginBottom: '4px', opacity: 0.5 }} />
+                  <span>Upload lore to get started</span>
+                </div>
+              ) : (
+                loreDocuments.map(doc => {
+                  const did = getDocId(doc);
+                  const count = doc.chunkCount || 0;
+                  return (
+                    <div
+                      key={did}
+                      className="list-item lore-item"
+                      onClick={() => onSelectLore && onSelectLore(doc)}
+                      title="Click to preview document"
                     >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                );
-              })}
-              {loreDocuments.length === 0 && (
-                <div className="list-empty">Upload lore to get started</div>
+                      <FileText size={14} className="list-item-icon lore-icon" />
+                      <div className="list-item-content">
+                        <div className="lore-title-row">
+                          <span className="list-item-title">{doc.filename}</span>
+                        </div>
+                        <div className="lore-meta-row">
+                          <span className="chunk-tag">{count} chunk{count === 1 ? '' : 's'}</span>
+                          <span className="list-item-meta">{(Math.round((doc.sizeBytes || 0) / 1024 * 10) / 10)} KB</span>
+                        </div>
+                      </div>
+                      <button
+                        className="btn-delete"
+                        onClick={(e) => { e.stopPropagation(); onDeleteLore(did); }}
+                        title="Delete document"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  );
+                })
               )}
             </div>
           </>
