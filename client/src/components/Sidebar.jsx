@@ -75,12 +75,12 @@ export default function Sidebar({
           )}
         </div>
 
-        {isConvsExpanded && !isCollapsed && (
+        {(isConvsExpanded || isCollapsed) && (
           <div className="sidebar-list">
             {conversations.length === 0 ? (
               <div className="list-empty">
                 <Sparkles size={16} style={{ marginBottom: '4px', opacity: 0.5 }} />
-                <span>No conversations yet</span>
+                <span className="hide-on-collapse">No conversations yet</span>
               </div>
             ) : (
               conversations.map(conv => {
@@ -91,14 +91,15 @@ export default function Sidebar({
                     key={cid}
                     className={`list-item ${isActive ? 'active' : ''}`}
                     onClick={() => onSelectConversation(cid)}
+                    title={conv.title || 'Conversation'}
                   >
-                    <MessageSquare size={14} className="list-item-icon" />
-                    <div className="list-item-content">
+                    <MessageSquare size={16} className="list-item-icon" />
+                    <div className="list-item-content hide-on-collapse">
                       <span className="list-item-title">{truncateTitle(conv.title)}</span>
                       <span className="list-item-meta">{timeAgo(conv.updatedAt || conv.createdAt)}</span>
                     </div>
                     <button
-                      className="btn-delete"
+                      className="btn-delete hide-on-collapse"
                       onClick={(e) => { e.stopPropagation(); onDeleteConversation(cid); }}
                       title="Delete"
                     >
@@ -132,37 +133,39 @@ export default function Sidebar({
           )}
         </div>
 
-        {isLoreExpanded && !isCollapsed && (
+        {(isLoreExpanded || isCollapsed) && (
           <>
-            <div className="lore-actions">
-              <input
-                type="file"
-                ref={fileInputRef}
-                style={{ display: 'none' }}
-                accept=".txt,.md,.json,.log,.csv"
-                onChange={handleFileChange}
-              />
-              <button
-                id="btn-upload-lore"
-                className="btn-lore-action btn-lore-upload"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <UploadCloud size={13} /> Upload
-              </button>
-              <button
-                id="btn-paste-lore"
-                className="btn-lore-action btn-lore-paste"
-                onClick={onPasteLore}
-              >
-                <FilePlus size={13} /> Paste
-              </button>
-            </div>
+            {!isCollapsed && (
+              <div className="lore-actions">
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  style={{ display: 'none' }}
+                  accept=".txt,.md,.json,.log,.csv"
+                  onChange={handleFileChange}
+                />
+                <button
+                  id="btn-upload-lore"
+                  className="btn-lore-action btn-lore-upload"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <UploadCloud size={13} /> Upload
+                </button>
+                <button
+                  id="btn-paste-lore"
+                  className="btn-lore-action btn-lore-paste"
+                  onClick={onPasteLore}
+                >
+                  <FilePlus size={13} /> Paste
+                </button>
+              </div>
+            )}
 
             <div className="sidebar-list">
               {loreDocuments.length === 0 ? (
                 <div className="list-empty">
                   <FileText size={16} style={{ marginBottom: '4px', opacity: 0.5 }} />
-                  <span>Upload lore to get started</span>
+                  <span className="hide-on-collapse">Upload lore to get started</span>
                 </div>
               ) : (
                 loreDocuments.map(doc => {
@@ -173,10 +176,10 @@ export default function Sidebar({
                       key={did}
                       className="list-item lore-item"
                       onClick={() => onSelectLore && onSelectLore(doc)}
-                      title="Click to preview document"
+                      title={`${doc.filename || 'Lore Document'} (${count} chunks)`}
                     >
-                      <FileText size={14} className="list-item-icon lore-icon" />
-                      <div className="list-item-content">
+                      <FileText size={16} className="list-item-icon lore-icon" />
+                      <div className="list-item-content hide-on-collapse">
                         <div className="lore-title-row">
                           <span className="list-item-title">{doc.filename}</span>
                         </div>
@@ -186,7 +189,7 @@ export default function Sidebar({
                         </div>
                       </div>
                       <button
-                        className="btn-delete"
+                        className="btn-delete hide-on-collapse"
                         onClick={(e) => { e.stopPropagation(); onDeleteLore(did); }}
                         title="Delete document"
                       >
