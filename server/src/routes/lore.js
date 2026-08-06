@@ -34,13 +34,14 @@ router.post('/documents', upload.single('file'), async (req, res) => {
     if (req.file) {
       filename = req.file.originalname;
       content = req.file.buffer.toString('utf8');
+      if (typeof content !== 'string') content = String(content);
       sizeBytes = req.file.size;
       mimeType = req.file.mimetype;
-    } else if (req.body && req.body.filename && req.body.content) {
+    } else if (req.body && req.body.filename && req.body.content !== undefined) {
       filename = req.body.filename;
-      content = req.body.content;
+      content = typeof req.body.content === 'string' ? req.body.content : JSON.stringify(req.body.content, null, 2);
       sizeBytes = Buffer.byteLength(content, 'utf8');
-      mimeType = 'text/plain';
+      mimeType = filename.endsWith('.json') ? 'application/json' : 'text/plain';
     } else {
       return res.status(400).json({ error: 'No file or content provided' });
     }
