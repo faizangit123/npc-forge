@@ -160,17 +160,29 @@ class OllamaClient {
     }
   }
 
+  constructor() {
+    this._cachedModels = null;
+    this._lastCacheTime = 0;
+  }
+
   async listModels() {
+    const now = Date.now();
+    if (this._cachedModels && (now - this._lastCacheTime < 60000)) {
+      return this._cachedModels;
+    }
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const timeoutId = setTimeout(() => controller.abort(), 3000);
       const response = await fetch(`${OLLAMA_BASE_URL}/api/tags`, { signal: controller.signal });
       clearTimeout(timeoutId);
-      if (!response.ok) return [];
+      if (!response.ok) return this._cachedModels || [];
       const data = await response.json();
-      return data.models ? data.models.map(m => m.name) : [];
+      const result = data.models ? data.models.map(m => m.name) : [];
+      this._cachedModels = result;
+      this._lastCacheTime = now;
+      return result;
     } catch (err) {
-      return [];
+      return this._cachedModels || [];
     }
   }
 

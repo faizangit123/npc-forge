@@ -35,9 +35,9 @@ class EmbeddingService {
     
     if (this.provider === 'ollama') {
       try {
-        // Race Ollama embedding against a 150ms fast timeout to prevent model-swapping stall
+        // Race Ollama embedding against a 30ms fast timeout to prevent model-swapping stall
         const embedPromise = ollamaClient.embed(text).then(res => res?.embeddings?.[0]);
-        const timeoutPromise = new Promise(resolve => setTimeout(() => resolve(null), 150));
+        const timeoutPromise = new Promise(resolve => setTimeout(() => resolve(null), 30));
         
         const result = await Promise.race([embedPromise, timeoutPromise]);
         if (result) return result;
