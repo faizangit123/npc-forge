@@ -6,6 +6,17 @@ export default function RetrievalConfidence({ retrievalConfidence }) {
 
   const { avgSimilarity, maxSimilarity, chunksUsed, uniqueDocuments, confidenceLevel, suggestion } = retrievalConfidence;
 
+  if (confidenceLevel === 'none' || chunksUsed === 0) {
+    return (
+      <div className="retrieval-card none" style={{ padding: '10px 14px', background: 'rgba(255, 255, 255, 0.02)', border: '1px dashed var(--border)', borderRadius: 'var(--radius-md)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
+          <Lightbulb size={14} style={{ color: 'var(--color-lore)', flexShrink: 0 }} />
+          <span>General response — no lore document retrieval needed.</span>
+        </div>
+      </div>
+    );
+  }
+
   const segments = 10;
   let filledSegments = 0;
   if (confidenceLevel === 'high') filledSegments = 9;

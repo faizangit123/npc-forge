@@ -48,7 +48,8 @@ function classify(message, attachments = []) {
   }
 
   // Stage 2.5: General Greetings & Help
-  if (/^(hi|hello|hey|greetings)\b/i.test(text)) {
+  if (/^(h[iey]+|hello+|greetings|hola|sup|howdy|yo+)\b/i.test(text) ||
+      /^(good\s*(morning|afternoon|evening)|who are you|what is this|what are you)\b/i.test(text)) {
     scores['general'] += 100;
   }
   if (/(what can you do|help|features|commands)\b/i.test(text)) {
