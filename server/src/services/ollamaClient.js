@@ -49,6 +49,7 @@ class OllamaClient {
           prompt,
           system,
           stream,
+          keep_alive: "10m",
           options: {
             num_predict: 200,
             num_thread: 16,
@@ -145,7 +146,7 @@ class OllamaClient {
       const response = await fetch(`${OLLAMA_BASE_URL}/api/embed`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: targetModel, input: text }),
+        body: JSON.stringify({ model: targetModel, input: text, keep_alive: "10m" }),
         signal: controller.signal
       });
 
