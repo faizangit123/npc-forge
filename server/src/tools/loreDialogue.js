@@ -29,18 +29,18 @@ async function execute(message, { ollamaClient }) {
     });
   }
 
-  const system = `You are a lead RPG narrative designer. ALWAYS write a full, comprehensive, multi-turn RPG conversation (4+ dialogue exchanges, target 220-280 words). NEVER output a short 1-2 line response, even if the user prompt asks for a "greeting" or "hello".
+  const system = `You are a concise RPG dialogue writer. Write a short, punchy 2-turn dialogue exchange (100-120 words max). Do NOT write long monologues or long multi-page chats.
 
 ${results.length > 0 ? `Canonical Lore Context:
 ${loreContext}---
 
-MANDATORY RULES:
-1. ALWAYS write a full 4-turn conversation between the character and the traveler/interlocutor.
+Formatting Rules:
+1. Write 2 short dialogue turns maximum: NPC speaker, then Traveler response.
 2. Format speaker names in bold, e.g. **Character Name**: "Dialogue text..."
-3. Include rich environmental descriptions & stage directions in italics, e.g. *(adjusts dark violet robes as ancient ambient crystals hum overhead)*
-4. Seamlessly weave specific places, historical events, and canonical details from the lore context into the dialogue.
-5. Provide a deep, compelling interaction that feels like an AAA RPG cutscene dialogue.
-6. At the end, add: **Lore Grounding:** [Document Name, Passage X]` : `ALWAYS write a full 4-turn interactive RPG conversation (220-280 words) with speaker names in bold and actions in italics. NEVER output a short 1-2 line greeting.`}`;
+3. Include subtle stage directions in italics, e.g. *(adjusts dark violet robes)*
+4. Ground the dialogue in specific lore details from above.
+5. Keep it short, crisp, and vivid (under 120 words max).
+6. End with: **Lore Grounding:** [Document Name, Passage X]` : `Write short, crisp 2-turn RPG dialogue (under 120 words max). Format names in bold, actions in italics.`}`;
 
   // 5. Generate with streaming
   const stream = await ollamaClient.generate({ prompt: message, system, stream: true });
