@@ -15,11 +15,11 @@ class VectorStore {
       chunks.forEach(chunk => {
         this.chunks.set(chunk._id.toString(), {
           text: chunk.text,
-          embedding: chunk.embedding, // May be array or null if TF-IDF
+          embedding: chunk.embedding,
           documentId: chunk.documentId,
           documentName: chunk.documentName,
           chunkIndex: chunk.chunkIndex,
-          tfidfVector: chunk.embedding.length === 0 ? embeddingService.computeTfIdf(chunk.text) : null
+          tfidfVector: embeddingService.computeTfIdf(chunk.text)
         });
       });
       this.loaded = true;
@@ -37,7 +37,7 @@ class VectorStore {
         documentId: chunk.documentId,
         documentName: chunk.documentName,
         chunkIndex: chunk.chunkIndex,
-        tfidfVector: chunk.embedding.length === 0 ? embeddingService.computeTfIdf(chunk.text) : null
+        tfidfVector: embeddingService.computeTfIdf(chunk.text)
       });
     });
   }
@@ -52,16 +52,37 @@ class VectorStore {
   }
 
   async search(queryEmbedding, topK = 5) {
-    if (embeddingService.provider === 'tfidf') {
-      return this.searchKeyword(queryEmbedding, topK); // queryEmbedding is tfidfVector here
-    }
+    if (!queryEmbedding) return [];
+
+    const isDenseArray = Array.isArray(queryEmbedding);
 
     const results = [];
     for (const [id, chunk] of this.chunks.entries()) {
-      if (chunk.embedding && chunk.embedding.length > 0) {
+      if (isDenseArray && chunk.embedding && chunk.embedding.length > 0) {
         const similarity = cosineSimilarity(queryEmbedding, chunk.embedding);
-        results.push({ chunkId: id, text: chunk.text, documentName: chunk.documentName, chunkIndex: chunk.chunkIndex, similarity });
+        if (similarity > 0.05) {
+          results.push({ chunkId: id, text: chunk.text, documentName: chunk.documentName, chunkIndex: chunk.chunkIndex, similarity });
+        }
+      } else {
+        // TF-IDF keyword vector search
+        const tfidfQuery = isDenseArray ? null : queryEmbedding;
+        if (tfidfQuery && chunk.tfidfVector) {
+          let score = 0;
+          for (const [term, weight] of Object.entries(tfidfQuery)) {
+            if (chunk.tfidfVector[term]) {
+              score += weight * chunk.tfidfVector[term];
+            }
+          }
+          if (score > 0) {
+            results.push({ chunkId: id, text: chunk.text, documentName: chunk.documentName, chunkIndex: chunk.chunkIndex, similarity: score });
+          }
+        }
       }
+    }
+
+    if (!isDenseArray && results.length > 0) {
+      const maxScore = Math.max(...results.map(r => r.similarity), 1);
+      results.forEach(r => r.similarity = r.similarity / maxScore);
     }
 
     return results.sort((a, b) => b.similarity - a.similarity).slice(0, topK);
