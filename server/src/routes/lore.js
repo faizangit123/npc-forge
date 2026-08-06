@@ -10,12 +10,16 @@ const vectorStore = require('../services/vectorStore');
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
   fileFilter: (req, file, cb) => {
-    if (file.mimetype === 'text/plain' || file.mimetype === 'text/markdown' || file.originalname.endsWith('.md') || file.originalname.endsWith('.txt')) {
+    const ext = file.originalname.toLowerCase();
+    const isTextExt = /\.(txt|md|json|csv|log|yaml|yml|xml|ini|cfg|cs|js|py|cpp|h)$/i.test(ext);
+    const isTextMime = file.mimetype.startsWith('text/') || file.mimetype === 'application/json' || file.mimetype === 'application/octet-stream';
+
+    if (isTextExt || isTextMime) {
       cb(null, true);
     } else {
-      cb(new Error('Only text and markdown files are allowed'));
+      cb(new Error('Supported file types: .txt, .md, .json, .log, .csv, .yaml, .xml'));
     }
   }
 });

@@ -73,23 +73,31 @@ export default function App() {
   const handleUploadLore = async (file) => {
     try {
       const res = await api.uploadLoreDocument(file);
+      if (res?.error) {
+        showToast(res.error);
+        return;
+      }
       const chunks = res?.chunkCount || res?.document?.chunkCount || 4;
       showToast(`Loaded ${chunks} chunks into VectorStore.`);
       refreshLoreDocuments();
     } catch (e) {
-      console.error('Upload failed:', e);
+      showToast('Upload failed: ' + e.message);
     }
   };
 
   const handlePasteLore = async (filename, content) => {
     try {
       const res = await api.pasteLoreDocument(filename, content);
+      if (res?.error) {
+        showToast(res.error);
+        return;
+      }
       const chunks = res?.chunkCount || res?.document?.chunkCount || 4;
       showToast(`Loaded ${chunks} chunks into VectorStore.`);
       refreshLoreDocuments();
       setIsPasteModalOpen(false);
     } catch (e) {
-      console.error('Paste failed:', e);
+      showToast('Paste failed: ' + e.message);
     }
   };
 
