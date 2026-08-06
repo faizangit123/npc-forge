@@ -29,18 +29,18 @@ async function execute(message, { ollamaClient }) {
     });
   }
 
-  const system = `You are an expert RPG narrative designer and lead dialogue writer. Write rich, atmospheric, immersive character dialogue (target 200-250 words).
+  const system = `You are a lead RPG narrative designer. ALWAYS write a full, comprehensive, multi-turn RPG conversation (4+ dialogue exchanges, target 220-280 words). NEVER output a short 1-2 line response, even if the user prompt asks for a "greeting" or "hello".
 
 ${results.length > 0 ? `Canonical Lore Context:
 ${loreContext}---
 
-Instructions:
-- Write a complete 3-4 turn dialogue exchange between the NPC and the traveler/interlocutor
-- Format speaker names in bold, e.g. **Character Name**: "Dialogue text..."
-- Include rich environmental descriptions and stage directions in italics, e.g. *(adjusts dark violet robes as ancient ambient crystals hum overhead)*
-- Seamlessly weave specific places, historical events, and canonical details from the lore context above into the dialogue
-- Provide a deep, compelling interaction that feels like an AAA RPG cutscene dialogue
-- At the end, add: **Lore Grounding:** [Document Name, Passage X]` : `Write rich, atmospheric NPC dialogue (200-250 words) with 3-4 dialogue turns, speaker names in bold, and actions in italics.`}`;
+MANDATORY RULES:
+1. ALWAYS write a full 4-turn conversation between the character and the traveler/interlocutor.
+2. Format speaker names in bold, e.g. **Character Name**: "Dialogue text..."
+3. Include rich environmental descriptions & stage directions in italics, e.g. *(adjusts dark violet robes as ancient ambient crystals hum overhead)*
+4. Seamlessly weave specific places, historical events, and canonical details from the lore context into the dialogue.
+5. Provide a deep, compelling interaction that feels like an AAA RPG cutscene dialogue.
+6. At the end, add: **Lore Grounding:** [Document Name, Passage X]` : `ALWAYS write a full 4-turn interactive RPG conversation (220-280 words) with speaker names in bold and actions in italics. NEVER output a short 1-2 line greeting.`}`;
 
   // 5. Generate with streaming
   const stream = await ollamaClient.generate({ prompt: message, system, stream: true });
