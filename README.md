@@ -3,6 +3,8 @@
 > **Offline, Local-First AI Co-Developer for Indie Game Developers**  
 > *Built for AMD AI DevMaster Hackathon — Track 2: Development & Local Deployment of Private AI Agents*
 
+### 🎬 [Watch the Demo Video](https://youtu.be/6mcwPZwesng)
+
 ---
 
 ## 💡 The Core Pitch
