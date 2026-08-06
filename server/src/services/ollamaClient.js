@@ -51,9 +51,9 @@ class OllamaClient {
           stream,
           keep_alive: "10m",
           options: {
-            num_predict: 200,
+            num_predict: 512,
             num_thread: 16,
-            num_ctx: 1024,
+            num_ctx: 2048,
             num_batch: 512,
             temperature: 0.5,
             top_k: 20,
