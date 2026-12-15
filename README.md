@@ -3,7 +3,9 @@
 > **Offline, Local-First AI Co-Developer for Indie Game Developers**  
 > *Built for AMD AI DevMaster Hackathon — Track 2: Development & Local Deployment of Private AI Agents*
 
-### 🎬 [Watch the Demo Video](https://youtu.be/6mcwPZwesng)
+**[Open the web client](https://npc-forge-client.vercel.app/)** · [Watch the walkthrough](https://youtu.be/6mcwPZwesng)
+
+The hosted link opens the frontend. To generate dialogue and check it against your own lore, run the backend and local models described below.
 
 ---
 
@@ -92,7 +94,7 @@ Routing is **100% deterministic** (~1ms execution time, 0 LLM token waste):
 
 ## 🛡️ Embedding Fallback Ladder
 
-Ensures 100% uptime even if GPU drivers or model services fail:
+If an embedding provider is unavailable, the backend tries these alternatives in order. Search quality depends on the provider that responds.
 
 | Level | Engine | Quality | Latency | Trigger |
 |:---:|:---|:---:|:---:|:---|
