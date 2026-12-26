@@ -9,7 +9,7 @@
 Indie game development studios and narrative designers manage sensitive intellectual property (IP), including unreleased plot scripts, secret lore bibles, proprietary source code, and internal balance configurations. Cloud-based LLM APIs expose game studios to severe IP leak risks, high API subscription costs, latency spikes, and strict offline development constraints.
 
 ### 1.2 Solution: NPC Forge
-**NPC Forge** is an offline, local-first AI co-developer tailored specifically for game developers. It operates 100% locally on workstation hardware using **Ollama** accelerated by **AMD Radeon™ GPUs via ROCm**. 
+**NPC Forge** is an offline, local-first AI co-developer tailored specifically for game developers. Use the local client with local Ollama and MongoDB for private work. Installation downloads dependencies and models. The hosted client forwards requests to a remote API. Keep confidential material out of the hosted demo.
 
 NPC Forge acts as an intelligent multi-tool agent capable of:
 - **Lore-Accurate Dialogue Generation**: Grounding NPC responses directly in game lore bibles using RAG.
@@ -31,8 +31,8 @@ NPC Forge acts as an intelligent multi-tool agent capable of:
 │                           Express / Node.js Backend                         │
 │                                                                             │
 │  ┌──────────────────────┐    ┌────────────────────┐    ┌─────────────────┐  │
-│  │ 4-Stage Agent Router │    │ 4-Level Embedding  │    │ VectorStore     │  │
-│  │ (Deterministic Rules)│    │ (Ollama/ROCm/TFIDF)│    │ (In-Memory RAG) │  │
+│  │ 4-Stage Agent Router │    │ Embedding Search   │    │ VectorStore     │  │
+│  │ (Deterministic Rules)│    │ (Ollama/keyword)  │    │ (In-Memory RAG) │  │
 │  └──────────┬───────────┘    └─────────┬──────────┘    └────────┬────────┘  │
 └─────────────┼──────────────────────────┼────────────────────────┼───────────┘
               │                          │                        │
@@ -48,45 +48,21 @@ NPC Forge acts as an intelligent multi-tool agent capable of:
 ## 3. Core Agent Capabilities
 
 ### 3.1 4-Stage Deterministic Agent Router
-Routing executes in under **1ms** with zero LLM token waste:
+The router scores inputs without a model call.
 1. **Stage 1 — Attachment Inspection**: Directs `.json` / `.csv` to Balance Flagger, `.log` to Crash Analyzer.
 2. **Stage 2 — Structural Regex**: Matches Unity/Godot stack traces and JSON arrays.
 3. **Stage 3 — Intent Keyphrase Scoring**: Evaluates action verbs (`check`, `verify`, `dialogue`, `stats`).
-4. **Stage 4 — Resolution & Fallback**: Executes highest-scoring tool above threshold (50) or defaults to general assistant.
+4. **Stage 4 — Resolution & Fallback**: Scores below 40 default to dialogue. Close scores use tool priority.
 
-### 3.2 4-Tier Embedding & RAG Fallback Engine
-Guarantees 100% uptime even under VRAM or driver constraints:
+### 3.2 Retrieval and fallback
 
-| Level | Engine | Execution | Latency | Trigger Condition |
-|:---:|:---|:---:|:---:|:---|
-| **0** | AMD ROCm GPU (`nomic-embed-text`) | Radeon GPU | ~15ms | Primary happy path |
-| **1** | CPU Parallel Inference | Multi-thread CPU | ~120ms | High VRAM utilization |
-| **2** | Local JS ONNX Engine | In-Process JS | ~40ms | Model service offline |
-| **3** | Pure JS TF-IDF Matcher | In-Process JS | <1ms | Instant emergency fallback |
+Ollama computes embeddings on available hardware. If an embedding fails or exceeds 90 seconds, search falls back to word frequencies. Searches also use words for passages with missing or incompatible vectors. The next request tries Ollama again. Generating an answer still requires the configured language model.
 
----
+## 4. AMD Radeon GPU and ROCm acceleration
 
-## 4. AMD Radeon GPU & ROCm Acceleration Plan
+On supported systems Ollama can use Radeon hardware via ROCm. Use `ollama ps` during generation to inspect placement. The app requests ten minutes of residency for both models. Cold starts and swaps can still occur when memory is limited.
 
-### 4.1 ROCm Execution Setup
-NPC Forge leverages the **AMD ROCm™ open software platform** for high-throughput local AI inference on AMD Radeon™ RX 7000 Series GPUs (e.g. RX 7900 XTX / RX 7900 GRE):
-
-- **Environment Override**:
-  ```bash
-  export HSA_OVERRIDE_GFX_VERSION=11.0.0
-  export OLLAMA_NUM_PARALLEL=4
-  export OLLAMA_MAX_LOADED_MODELS=2
-  ```
-- **Execution Pipeline**:
-  - `llama3.1:8b` (4-bit quant `Q4_K_M`) is pinned into Radeon VRAM for prompt evaluation and generation.
-  - `nomic-embed-text` is loaded concurrently for fast embedding computation.
-
-### 4.2 Inference Speed Optimizations
-- **Stream Flush Architecture**: Socket `setNoDelay(true)` and `res.flush()` bypass TCP Nagle buffering for token-by-token streaming.
-- **Parallel Core Multi-Threading**: Set `num_thread: 12` and `num_ctx: 2048` for low latency prompt attention passes.
-- **Embedding Race Timeout**: 150ms race condition between ROCm embeddings and TF-IDF prevents model-swapping latency stalls.
-
----
+See the [setup guide](README.md) and [project specification](PROJECT_SPECIFICATION.md) for local deployment and testing.
 
 ## 5. Submission Checklist (Track 2)
 

@@ -23,6 +23,16 @@ function parseCrashLog(text) {
     // Unity / Godot / Standard stack trace formats:
     // "  at NPCDialogueSystem.StartConversation (System.String npcId) [0x00023] in /Assets/Scripts/NPC/NPCDialogueSystem.cs:47"
     // "  at ClassName.MethodName() in C:\Project\File.cs:line 128"
+    const godot = line.match(/(?:at:\s*([^\s(]+)\s*\()?((?:res|user):\/\/.+?\.gd):(\d+)(?:\s*@\s*([^\s(]+))?/i);
+    const unity = line.match(/^\s*(.+?)\s+\(at (.+?\.cs):(\d+)\)/i);
+    if (godot || unity) {
+      stackFrames.push({
+        method: godot ? godot[1] || godot[4] || '<script>' : unity[1],
+        file: (godot || unity)[2],
+        lineNumber: Number((godot || unity)[3])
+      });
+      return;
+    }
     const stackMatch = line.match(/at (.*?) in (.*?):(lines?\s*)?(\d+)/i);
     if (stackMatch) {
       stackFrames.push({
@@ -45,29 +55,58 @@ function parseCrashLog(text) {
   return { patterns, stackFrames, rawText: text };
 }
 
+// Keep quoted commas, doubled quotes and embedded newlines in one cell.
+function csvRows(text) {
+  const rows = [];
+  let row = [], field = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"') {
+      if (quoted && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (!quoted && (ch === ',' || ch === '\n')) {
+      row.push(field.trim());
+      field = '';
+      if (ch === '\n') {
+        if (row.some(Boolean)) rows.push(row);
+        row = [];
+      }
+    } else {
+      field += ch;
+    }
+  }
+  return quoted ? [] : rows;
+}
+
 function parseBalanceData(text) {
   try {
-    const items = JSON.parse(text);
-    if (Array.isArray(items) && items.length > 0) {
-      const numericFields = Object.keys(items[0]).filter(k => typeof items[0][k] === 'number');
+    const start = text.indexOf('[');
+    const end = text.lastIndexOf(']');
+    const items = JSON.parse(start >= 0 && end > start ? text.slice(start, end + 1) : text);
+    if (Array.isArray(items) && items.length && items.every(row => row && typeof row === 'object' && !Array.isArray(row))) {
+      const fields = new Set(items.flatMap(row => Object.keys(row)));
+      const numericFields = [...fields].filter(key => items.some(row => Number.isFinite(row[key])));
       return { items, numericFields, isValid: true, format: 'json' };
     }
   } catch (e) {
     // try CSV
   }
 
-  const lines = text.trim().split('\n');
-  if (lines.length > 1 && lines[0].includes(',')) {
-    const headers = lines[0].split(',').map(h => h.trim());
+  const [headers, ...rows] = csvRows(text.trim() + '\n');
+  if (headers?.length > 1 && headers.every(Boolean) && new Set(headers).size === headers.length &&
+      rows.length && rows.every(row => row.length === headers.length)) {
     const items = [];
     const numericFields = new Set();
-    
-    for (let i = 1; i < lines.length; i++) {
-      const vals = lines[i].split(',').map(v => v.trim());
-      const item = {};
+
+    for (const vals of rows) {
+      const item = Object.create(null);
       headers.forEach((h, j) => {
-        const val = parseFloat(vals[j]);
-        if (!isNaN(val)) {
+        const val = Number(vals[j]);
+        if (vals[j] && Number.isFinite(val)) {
           item[h] = val;
           numericFields.add(h);
         } else {
@@ -102,7 +141,7 @@ function computeOutliers(items, numericFields, threshold = 2.0) {
         if (Math.abs(zScore) > threshold) {
           outliers.push({
             itemIndex: index,
-            itemName: item.name || item.id || `Item ${index}`,
+            itemName: [item.name, item.id].find(v => typeof v === 'string' || Number.isFinite(v)) ?? ('Item ' + (index + 1)),
             field,
             value: val,
             mean: Math.round(mean * 100) / 100,

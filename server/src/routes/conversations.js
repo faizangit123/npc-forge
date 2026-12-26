@@ -4,9 +4,7 @@ const mongoose = require('mongoose');
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
 
-// In-memory conversation fallback stores when Mongo is disconnected
-const inMemoryConversations = new Map();
-const inMemoryMessages = new Map(); // convId -> array of messages
+const { inMemoryConversations, inMemoryMessages } = require('../services/memoryStore');
 
 router.get('/', async (req, res) => {
   try {
@@ -20,6 +18,13 @@ router.get('/', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+router.param('id', (req, res, next, id) => {
+  if (mongoose.connection.readyState === 1 && !mongoose.isObjectIdOrHexString(id)) {
+    return res.status(404).json({ error: 'Conversation not found' });
+  }
+  next();
 });
 
 router.get('/:id', async (req, res) => {
@@ -45,6 +50,7 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const { title } = req.body;
+    if (title != null && typeof title !== 'string') return res.status(400).json({ error: 'Invalid title' });
     const convTitle = title || 'New Conversation';
 
     if (mongoose.connection.readyState === 1) {
@@ -52,7 +58,7 @@ router.post('/', async (req, res) => {
       await conversation.save();
       res.json(conversation);
     } else {
-      const id = 'mem-conv-' + Date.now();
+      const id = 'mem-conv-' + new mongoose.Types.ObjectId();
       const conversation = {
         _id: id,
         title: convTitle,
@@ -74,10 +80,10 @@ router.delete('/:id', async (req, res) => {
       const conversation = await Conversation.findById(req.params.id);
       if (!conversation) return res.status(404).json({ error: 'Not found' });
 
-      await Message.deleteMany({ conversationId: conversation._id });
       await conversation.deleteOne();
+      await Message.deleteMany({ conversationId: conversation._id });
     } else {
-      inMemoryConversations.delete(req.params.id);
+      if (!inMemoryConversations.delete(req.params.id)) return res.status(404).json({ error: 'Conversation not found' });
       inMemoryMessages.delete(req.params.id);
     }
 

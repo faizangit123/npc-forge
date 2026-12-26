@@ -14,6 +14,9 @@ async function seedLore() {
       return;
     }
 
+    const response = await fetch(API_URL);
+    if (!response.ok) throw new Error('Cannot read existing lore: HTTP ' + response.status);
+    const existing = await response.json();
     for (const filename of mdFiles) {
       const filePath = path.join(LORE_DIR, filename);
       process.stdout.write(`Uploading ${filename}... `);
@@ -21,6 +24,10 @@ async function seedLore() {
       try {
         const content = await fs.readFile(filePath, 'utf-8');
 
+        if (existing.some(doc => doc.filename === filename && doc.originalText === content)) {
+          console.log('already imported');
+          continue;
+        }
         const response = await fetch(API_URL, {
           method: 'POST',
           headers: {
@@ -31,6 +38,7 @@ async function seedLore() {
 
         if (!response.ok) {
           const errorText = await response.text();
+          process.exitCode = 1;
           console.log(`failed (${response.status} ${response.statusText}: ${errorText})`);
           continue;
         }
@@ -39,11 +47,13 @@ async function seedLore() {
         const chunkCount = data.chunkCount ?? data.chunks ?? (data.document && data.document.chunkCount) ?? 0;
         console.log(`done (${chunkCount} chunks)`);
       } catch (err) {
+        process.exitCode = 1;
         console.log(`failed (${err.message})`);
       }
     }
   } catch (err) {
-    console.error(`Error reading lore directory: ${err.message}`);
+    process.exitCode = 1;
+    console.error('Demo import failed. Check the running API at', API_URL, err.message);
   }
 }
 

@@ -1,7 +1,5 @@
 import React, { useRef, useEffect } from 'react';
 import MessageBubble from './MessageBubble';
-import ToolBadge from './ToolBadge';
-import RetrievalConfidence from './RetrievalConfidence';
 import { BookOpen, ShieldCheck, FileWarning, Scale, Bot } from 'lucide-react';
 
 export default function ChatWindow({ messages, isLoading, streamingContent, streamingTool, streamingMetadata, onRetry }) {
@@ -21,11 +19,11 @@ export default function ChatWindow({ messages, isLoading, streamingContent, stre
             <div className="hero-banner-content">
               <div className="hero-badge">
                 <span className="hero-badge-pulse" />
-                <span>OFFLINE LOCAL AI CO-DEVELOPER</span>
+                <span>GAME DEVELOPMENT ASSISTANT</span>
               </div>
               <h1 className="hero-title">Forge Worlds. Audit Lore. Balance Stats.</h1>
               <p className="hero-subtitle">
-                100% private, offline AI agent engine for indie game creators. Zero cloud API dependencies.
+                Write dialogue, check your world’s history and debug game data with Ollama.
               </p>
             </div>
           </div>

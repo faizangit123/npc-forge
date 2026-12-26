@@ -1,16 +1,4 @@
-function looksLikeJSON(text) {
-  try {
-    const data = JSON.parse(text);
-    return Array.isArray(data) && data.length > 0 && typeof data[0] === 'object';
-  } catch {
-    return false;
-  }
-}
-
-function looksLikeCSV(text) {
-  const lines = text.trim().split('\n');
-  return lines.length > 2 && lines[0].includes(',');
-}
+const { parseBalanceData } = require('../utils/parsers');
 
 function countNumericValues(text) {
   const matches = text.match(/\b\d+(\.\d+)?\b/g);
@@ -18,7 +6,7 @@ function countNumericValues(text) {
 }
 
 function classify(message, attachments = []) {
-  let scores = {
+  const scores = {
     'general': 0,
     'lore-dialogue': 0,
     'lore-checker': 0,
@@ -26,21 +14,22 @@ function classify(message, attachments = []) {
     'balance-flagger': 0
   };
 
-  const text = message.toLowerCase();
+  const text = message.trim().toLowerCase();
 
   // Stage 1: Attachments
   attachments.forEach(att => {
     const ext = att.name.split('.').pop().toLowerCase();
-    if (ext === 'json' || ext === 'csv') scores['balance-flagger'] += 80;
-    if (ext === 'log') scores['crash-analyzer'] += 80;
+    if (ext === 'json' || ext === 'csv') scores['balance-flagger'] += 150;
+    if (ext === 'log') scores['crash-analyzer'] += 150;
     if (ext === 'txt' || ext === 'md') scores['lore-checker'] += 30;
   });
 
   // Stage 2: Structural Detection
-  if (/(exception|error|stacktrace|at .* in .*:line|nullreferenceexception|indexoutofrangeexception)/i.test(message)) {
+  if (/(exception|\berror\b|stacktrace|at .* in .*:line|res:\/\/.+\.gd:\d+|\(at .+\.cs:\d+\))/i.test(message)) {
     scores['crash-analyzer'] += 80;
   }
-  if (looksLikeJSON(message) || looksLikeCSV(message)) {
+  if (!attachments.some(file => /\.(json|csv|log)$/i.test(file.name)) && (message.includes('[') || (message.includes(',') && message.includes('\n'))) &&
+      parseBalanceData(message).numericFields.length) {
     scores['balance-flagger'] += 80;
   }
   if (countNumericValues(message) > 15 && (text.includes('damage') || text.includes('cost') || text.includes('speed') || text.includes('hp') || text.includes('stat'))) {
@@ -48,12 +37,8 @@ function classify(message, attachments = []) {
   }
 
   // Stage 2.5: General Greetings & Help
-  if (/^(h[iey]+|hello+|greetings|hola|sup|howdy|yo+)\b/i.test(text) ||
-      /^(good\s*(morning|afternoon|evening)|who are you|what is this|what are you)\b/i.test(text)) {
-    scores['general'] += 100;
-  }
-  if (/(what can you do|help|features|commands)\b/i.test(text)) {
-    scores['general'] += 100;
+  if (attachments.length === 0 && /^(?:h[iey]+|hello+|greetings|hola|sup|howdy|yo+|good (?:morning|afternoon|evening)|who are you|what is this|what are you|what can you do|help|features|commands)[\s!?.]*$/i.test(text)) {
+    scores.general += 100;
   }
 
   // Stage 3: Direct Phrase Matches (Strong intent signals)
@@ -78,17 +63,15 @@ function classify(message, attachments = []) {
   balanceKeywords.forEach(k => { if (text.includes(k)) scores['balance-flagger'] += 20; });
 
   // Stage 4: Resolution & Fallback
-  let sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
   let tool = sorted[0][0];
-  let maxScore = sorted[0][1];
-  let runnerUpScore = sorted[1][1];
-  let runnerUpTool = sorted[1][0];
+  const maxScore = sorted[0][1];
 
   let confidence = 'high';
   if (maxScore < 40) {
     tool = 'lore-dialogue'; // default fallback for conversational queries
     confidence = 'low';
-  } else if (maxScore - runnerUpScore < 20) {
+  } else if (maxScore - sorted[1][1] < 20) {
     // Tie-breaker priority: crash > balance > checker > dialogue
     const priority = { 'general': 5, 'crash-analyzer': 4, 'balance-flagger': 3, 'lore-checker': 2, 'lore-dialogue': 1 };
     const tied = sorted.filter(s => maxScore - s[1] < 20);
@@ -97,6 +80,7 @@ function classify(message, attachments = []) {
     confidence = 'medium';
   }
 
+  const [runnerUpTool, runnerUpScore] = sorted.find(([name]) => name !== tool);
   return {
     tool,
     confidence,

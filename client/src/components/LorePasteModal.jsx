@@ -10,36 +10,38 @@ export default function LorePasteModal({ isOpen, onClose, onSubmit }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!filename.trim() || !content.trim()) return;
-    
+    if (isSubmitting || !filename.trim() || !content.trim()) return;
     setIsSubmitting(true);
-    await onSubmit(
-      filename.endsWith('.txt') || filename.endsWith('.md') ? filename : `${filename}.txt`,
-      content
-    );
-    setIsSubmitting(false);
-    setFilename('');
-    setContent('');
+    try {
+      const name = filename.trim();
+      if (await onSubmit(/\.(txt|md)$/i.test(name) ? name : name + '.txt', content)) {
+        setFilename('');
+        setContent('');
+        onClose();
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={isSubmitting ? undefined : onClose}>
       <div className="modal-content" onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <h2 style={{ fontSize: '18px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <FilePlus size={18} style={{ color: 'var(--color-lore)' }} />
             <span>Paste Lore Document</span>
           </h2>
-          <button onClick={onClose} className="btn-icon" style={{ opacity: 0.6 }}>
+          <button aria-label="Close" onClick={isSubmitting ? undefined : onClose} className="btn-icon" style={{ opacity: 0.6 }}>
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={handleSubmit}><fieldset disabled={isSubmitting} style={{ border: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
-            <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)', fontSize: '13px', fontWeight: 500 }}>Filename</label>
+            <label htmlFor="paste-name" style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)', fontSize: '13px', fontWeight: 500 }}>Filename</label>
             <input 
-              type="text" 
+              id="paste-name" type="text"
               value={filename} 
               onChange={e => setFilename(e.target.value)}
               placeholder="e.g., character_backstory.md"
@@ -57,8 +59,8 @@ export default function LorePasteModal({ isOpen, onClose, onSubmit }) {
             />
           </div>
           <div>
-            <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)', fontSize: '13px', fontWeight: 500 }}>Content</label>
-            <textarea 
+            <label htmlFor="paste-text" style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)', fontSize: '13px', fontWeight: 500 }}>Content</label>
+            <textarea id="paste-text"
               value={content} 
               onChange={e => setContent(e.target.value)}
               placeholder="Paste lore text here..."
@@ -78,12 +80,12 @@ export default function LorePasteModal({ isOpen, onClose, onSubmit }) {
             />
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
-            <button type="button" onClick={onClose} className="btn-secondary" style={{ padding: '8px 16px' }}>Cancel</button>
+            <button type="button" onClick={isSubmitting ? undefined : onClose} className="btn-secondary" style={{ padding: '8px 16px' }}>Cancel</button>
             <button type="submit" className="btn-primary" disabled={isSubmitting} style={{ padding: '8px 18px' }}>
               {isSubmitting ? 'Uploading...' : 'Upload'}
             </button>
           </div>
-        </form>
+        </fieldset></form>
       </div>
     </div>
   );

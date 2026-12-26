@@ -5,7 +5,7 @@
 
 **[Open the web client](https://npc-forge-client.vercel.app/)** · [Watch the walkthrough](https://youtu.be/6mcwPZwesng)
 
-The hosted link opens the frontend. To generate dialogue and check it against your own lore, run the backend and local models described below.
+Use the local client with local Ollama and MongoDB for private work. Installation downloads dependencies and models. The hosted client forwards requests to a remote API. Keep confidential material out of the hosted demo.
 
 ---
 
@@ -13,9 +13,9 @@ The hosted link opens the frontend. To generate dialogue and check it against yo
 
 Indie game studios hold their most valuable intellectual property in draft lore, unreleased plot twists, crash logs, and balancing spreadsheets. Sending this data to cloud LLM APIs poses severe IP leakage and privacy risks.
 
-**NPC Forge** is a 100% offline, local-first AI co-developer powered by **Ollama** (`llama3.1:8b` + `nomic-embed-text`) running locally on your machine (optimized for AMD Ryzen™ AI & Radeon™ GPUs via ROCm).
+**NPC Forge** is a local-first AI co-developer powered by **Ollama** (`llama3.1:8b` + `nomic-embed-text`) running locally on your machine (optimized for AMD Ryzen™ AI & Radeon™ GPUs via ROCm).
 
-No cloud calls. No subscription fees. No data leaving your workstation.
+The local client uses system fonts and the API listens on loopback by default.
 
 ---
 
@@ -23,7 +23,7 @@ No cloud calls. No subscription fees. No data leaving your workstation.
 
 ### 1. 🛡️ Lore Consistency Checker (Hero Feature)
 Compares dialogue drafts against your canonical game lore (world history, faction dossiers, NPC profiles).
-- Identifies exact contradictions with line-by-line quotes.
+- Checks a draft against retrieved passages and verifies the quoted text before showing a verdict.
 - Provides citations (`[Source: world-history.md, Passage 3]`).
 - Outputs structured contradiction cards highlighting **Claim** vs. **Actual Lore**.
 
@@ -32,7 +32,7 @@ Generates in-character, canon-accurate NPC dialogue grounded in retrieved lore p
 
 ### 3. 📊 Retrieval Confidence Indicator (Transparency Card)
 Provides instant visibility into RAG context quality:
-- **Similarity Score**: Average cosine similarity across top retrieved chunks.
+- **Similarity Score**: Highest cosine similarity among retrieved passages.
 - **Chunks & Files**: Number of passages and unique source documents referenced.
 - **Confidence Rating**: High / Medium / Low visual indicator bar.
 - **Actionable Guidance**: Recommends importing additional lore if coverage is low.
@@ -62,8 +62,8 @@ Processes CSV or JSON weapon/item stats:
 │                        Express / Node.js Backend                       │
 │                                                                        │
 │  ┌──────────────────────┐   ┌──────────────────┐   ┌────────────────┐  │
-│  │ 4-Stage Agent Router │   │ 4-Level Embedder │   │ VectorStore    │  │
-│  │ (Deterministic Rules)│   │ (GPU/CPU/JS/TF-IDF) │   │ (In-Memory RAG)│  │
+│  │ 4-Stage Agent Router │   │ Embedding Search │   │ VectorStore    │  │
+│  │ (Deterministic Rules)│   │ (Ollama/keyword)  │   │ (In-Memory RAG)│  │
 │  └──────────────────────┘   └──────────────────┘   └────────────────┘  │
 └──────────────┬────────────────────────┬─────────────────────┬──────────┘
                │                        │                     │
@@ -83,94 +83,62 @@ Processes CSV or JSON weapon/item stats:
 
 ## 🎯 Agentic Tool Routing
 
-Routing is **100% deterministic** (~1ms execution time, 0 LLM token waste):
+The router scores each tool without calling a language model.
 
 1. **Stage 1 — File Attachment**: `.json`/`.csv` → Balance Flagger, `.log` → Crash Analyzer.
 2. **Stage 2 — Structural Regex**: Stack frames, exception names, JSON schema validation.
 3. **Stage 3 — Intent Keywords**: `"check"` / `"verify"` → Lore Checker, `"dialogue"` / `"speak"` → Lore Generator.
-4. **Stage 4 — Score Resolution**: Highest score wins (threshold >= 50). Priority tie-breaking: `Crash > Balance > Lore Checker > Lore Dialogue`.
+4. **Stage 4 — Score Resolution**: Scores below 40 default to dialogue. Close scores use tool priority.
 
 ---
 
-## 🛡️ Embedding Fallback Ladder
+## Lore retrieval
 
-If an embedding provider is unavailable, the backend tries these alternatives in order. Search quality depends on the provider that responds.
+Ollama computes embeddings on available hardware. If an embedding fails or exceeds 90 seconds, search falls back to word frequencies. Searches also use words for passages with missing or incompatible vectors. The next request tries Ollama again. Generating an answer still requires the configured language model.
 
-| Level | Engine | Quality | Latency | Trigger |
-|:---:|:---|:---:|:---:|:---|
-| **0** | Ollama GPU (`nomic-embed-text`) | Excellent | ~50ms | Primary happy path |
-| **1** | Ollama CPU | Excellent | ~500ms | GPU VRAM overflow |
-| **2** | `@xenova/transformers` (ONNX JS) | Good | ~200ms | Ollama embedding error |
-| **3** | Pure JS TF-IDF Keyword Matcher | Fair | ~5ms | Complete offline / service down |
+## AMD Radeon and ROCm
 
----
-
-## 🔴 AMD Radeon™ GPU & ROCm Acceleration
-
-NPC Forge is optimized for local execution on **AMD Radeon™ GPUs** (RDNA™ 3 / RDNA™ 2 architectures) via ROCm:
-
-```bash
-# Enable ROCm acceleration for Ollama on AMD Radeon GPUs
-export HSA_OVERRIDE_GFX_VERSION=11.0.0
-export OLLAMA_NUM_PARALLEL=4
-export OLLAMA_MAX_LOADED_MODELS=2
-
-# Load models onto Radeon VRAM
-ollama pull llama3.1:8b
-ollama pull nomic-embed-text
-```
-
-### Latency & Performance Highlights:
-- **Time-to-First-Token (TTFT)**: < 800ms
-- **Generation Velocity**: ~45-60 tokens/sec on AMD Radeon™ RX 7900 XTX / GRE
-- **VRAM Footprint**: ~5.8 GB total VRAM for concurrent LLM + Embedding model residency
-
----
+On supported systems Ollama can use Radeon hardware via ROCm. Use `ollama ps` during generation to inspect placement. The app requests ten minutes of residency for both models. Cold starts and swaps can still occur when memory is limited.
 
 ## 🚀 Quick Start
 
-### Prerequisites
-1. **Node.js** v18+
-2. **MongoDB** running locally (`mongodb://localhost:27017`)
-3. **Ollama** installed locally (`http://localhost:11434`)
-   ```bash
-   ollama pull llama3.1:8b
-   ollama pull nomic-embed-text
-   ```
+Use Node.js 18 or newer with npm. Development and testing used Node.js 24. The npm workspaces install React, Vite, Express, Mongoose, Multer and their dependencies from the lockfile.
 
-### Installation & Setup
+Start Ollama and a local MongoDB service. In the application directory run the following commands.
 
-1. **Install dependencies**:
-   ```bash
-   npm install
-   ```
+```bash
+npm ci
+ollama pull llama3.1:8b
+ollama pull nomic-embed-text
+npm run dev
+```
 
-2. **Seed sample lore & test data**:
-   ```bash
-   npm run seed-demo
-   ```
+Wait for [API health](http://127.0.0.1:3000/api/health). Check that `mongodb` is `connected` and both `ollama.available` and `ollama.embeddingAvailable` are true. These fields report model installation. The first request can still take time to load the weights. Without MongoDB at startup, chats and uploads are temporary.
 
-3. **Launch NPC Forge**:
-   ```bash
-   npm run dev
-   ```
-   Open `http://localhost:5173` in your browser.
+For sample data, leave both servers running and run `npm run seed-demo` in a second terminal in the same directory. Identical files are skipped. Open or refresh [NPC Forge](http://localhost:5173).
 
----
+To change service URLs, model names or the permitted web origin, copy `server/.env.example` to `server/.env` and edit it. Use port 3000 with the default proxy. The optional `FRONTEND_URL` must match the browser origin exactly. The API has no user authentication. Keep it local.
+
+### Verification
+
+- `npm test` runs isolated regression tests with test doubles.
+- `npm run build` produces the client in `client/dist`.
+- `npm run test:live` uses the default local models and a unique temporary MongoDB database. Set `TEST_MONGO_PORT` or `OLLAMA_BASE_URL` in your shell for other ports. The test removes its own database on exit.
 
 ## 🎮 Demo Guide
 
-1. **Test Consistency Check**:
-   > Paste: `"Verify dialogue: Archmage Seraphel survived the Sundering and now lives in Greenveil under the pseudonym Kael Ironfist."`
-   - *Result*: The agent routes to **Lore Check** 🛡️, flags the contradiction (Seraphel died in 847 in the Sundering; Kael is a dwarf blacksmith born later), and displays citations with high retrieval confidence.
+1. **Check the poster example**
+   > Check this draft against the lore: Kael lost his right hand at Ashen Gate.
 
-2. **Test Crash Analysis**:
-   > Paste: Upload or paste `sample-unity-crash.txt`
-   - *Result*: Routes to **Crash Analysis** 🐛, identifies `NullReferenceException` in `NPCDialogueSystem.cs`, and provides steps to fix missing `AssetBundle` preloading.
+   Expand the citations and check `npc-profiles.md`. Kael lost his **left** hand. If the checker cannot verify a quotation, it reports insufficient evidence.
 
-3. **Test Balance Review**:
-   > Paste: Upload or paste contents of `sample-weapons.json`
-   - *Result*: Routes to **Balance Review** ⚖️, computes z-scores, flags the `9999` damage sword, and recommends scaling damage to ~850.
+2. **Test crash analysis**
+
+   Attach `sample-data/crash-logs/sample-unity-crash.txt`. Check that the trace includes `NPCDialogueSystem.cs` at line 47.
+
+3. **Test balance review**
+
+   Attach `sample-data/balance/sample-weapons.json`. Look for the World Splitter Greatsword and its 9999 damage value in the outlier table.
 
 ---
 

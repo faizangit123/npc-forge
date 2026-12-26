@@ -9,24 +9,11 @@ class VectorStore {
   }
 
   async loadAll() {
-    try {
-      const chunks = await LoreChunk.find({});
-      this.chunks.clear();
-      chunks.forEach(chunk => {
-        this.chunks.set(chunk._id.toString(), {
-          text: chunk.text,
-          embedding: chunk.embedding,
-          documentId: chunk.documentId,
-          documentName: chunk.documentName,
-          chunkIndex: chunk.chunkIndex,
-          tfidfVector: embeddingService.computeTfIdf(chunk.text)
-        });
-      });
-      this.loaded = true;
-      console.log(`Loaded ${this.chunks.size} chunks into VectorStore`);
-    } catch (e) {
-      console.error('Failed to load chunks:', e);
-    }
+    const chunks = await LoreChunk.find({}).lean();
+    this.chunks.clear();
+    this.addChunks(chunks);
+    this.loaded = true;
+    console.log('Loaded', this.chunks.size, 'chunks into VectorStore');
   }
   
   addChunks(chunks) {
@@ -51,61 +38,31 @@ class VectorStore {
     }
   }
 
-  async search(queryEmbedding, topK = 5) {
+  async search(queryEmbedding, topK = 5, queryText = '') {
     if (!queryEmbedding) return [];
-
-    const isDenseArray = Array.isArray(queryEmbedding);
-
+    const dense = Array.isArray(queryEmbedding);
+    // Older imports may have no embedding, or use a different dimension.
+    const terms = dense ? embeddingService.computeTfIdf(queryText) : queryEmbedding;
+    const queryNorm = Math.sqrt(Object.values(terms).reduce((sum, weight) => sum + weight * weight, 0));
     const results = [];
-    for (const [id, chunk] of this.chunks.entries()) {
-      if (isDenseArray && chunk.embedding && chunk.embedding.length > 0) {
-        const similarity = cosineSimilarity(queryEmbedding, chunk.embedding);
-        if (similarity > 0.05) {
-          results.push({ chunkId: id, text: chunk.text, documentName: chunk.documentName, chunkIndex: chunk.chunkIndex, similarity });
-        }
+    for (const [id, chunk] of this.chunks) {
+      let similarity;
+      if (dense && chunk.embedding?.length === queryEmbedding.length) {
+        similarity = cosineSimilarity(queryEmbedding, chunk.embedding);
       } else {
-        // TF-IDF keyword vector search
-        const tfidfQuery = isDenseArray ? null : queryEmbedding;
-        if (tfidfQuery && chunk.tfidfVector) {
-          let score = 0;
-          for (const [term, weight] of Object.entries(tfidfQuery)) {
-            if (chunk.tfidfVector[term]) {
-              score += weight * chunk.tfidfVector[term];
-            }
-          }
-          if (score > 0) {
-            results.push({ chunkId: id, text: chunk.text, documentName: chunk.documentName, chunkIndex: chunk.chunkIndex, similarity: score });
-          }
-        }
+        if (!queryNorm) continue;
+        const weights = chunk.tfidfVector;
+        const dot = Object.keys(terms).reduce((s, key) => s + terms[key] * (weights[key] || 0), 0);
+        if (!dot) continue;
+        similarity = dot / (queryNorm * Math.hypot(...Object.values(weights)));
+      }
+      if (similarity > 0.05) {
+        results.push({
+          chunkId: id, documentId: chunk.documentId?.toString(), text: chunk.text, documentName: chunk.documentName,
+          chunkIndex: chunk.chunkIndex, similarity
+        });
       }
     }
-
-    if (!isDenseArray && results.length > 0) {
-      const maxScore = Math.max(...results.map(r => r.similarity), 1);
-      results.forEach(r => r.similarity = r.similarity / maxScore);
-    }
-
-    return results.sort((a, b) => b.similarity - a.similarity).slice(0, topK);
-  }
-
-  async searchKeyword(queryTokens, topK = 5) {
-    const results = [];
-    for (const [id, chunk] of this.chunks.entries()) {
-      if (chunk.tfidfVector) {
-        let score = 0;
-        for (const [term, weight] of Object.entries(queryTokens)) {
-          if (chunk.tfidfVector[term]) {
-            score += weight * chunk.tfidfVector[term];
-          }
-        }
-        results.push({ chunkId: id, text: chunk.text, documentName: chunk.documentName, chunkIndex: chunk.chunkIndex, similarity: score });
-      }
-    }
-    
-    // Normalize slightly for ranking
-    const maxScore = Math.max(...results.map(r => r.similarity), 1);
-    results.forEach(r => r.similarity = r.similarity / maxScore);
-
     return results.sort((a, b) => b.similarity - a.similarity).slice(0, topK);
   }
 
@@ -117,7 +74,7 @@ class VectorStore {
     const similarities = results.map(r => r.similarity);
     const avgSimilarity = similarities.reduce((a, b) => a + b, 0) / similarities.length;
     const maxSimilarity = Math.max(...similarities);
-    const uniqueDocs = new Set(results.map(r => r.documentName)).size;
+    const uniqueDocs = new Set(results.map(r => r.documentId || r.documentName)).size;
     
     // Use maxSimilarity for confidence — the best match matters most.
     // Thresholds calibrated for local Ollama embeddings and TF-IDF vectors.

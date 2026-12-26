@@ -1,7 +1,11 @@
 const parsers = require('../utils/parsers');
 
-async function execute(message, { ollamaClient }) {
-  const parsed = parsers.parseBalanceData(message);
+async function execute(message, { ollamaClient, attachments = [] }) {
+  const file = attachments.find(a => /\.(json|csv)$/i.test(a.name));
+  const parsed = parsers.parseBalanceData(file?.content ?? message);
+  if (!parsed.isValid || !parsed.numericFields.length) {
+    throw new Error('Supply a JSON array or CSV table with numeric item stats.');
+  }
   const outliers = parsers.computeOutliers(parsed.items, parsed.numericFields);
   
   const system = `You are a game balance analyst. Be concise — keep your entire response under 120 words.
@@ -23,11 +27,13 @@ Respond in EXACTLY this format for each outlier:
 
 End with a one-line summary. Be direct, no filler.`;
 
-  const stream = await ollamaClient.generate({ prompt: message, system, stream: true });
+  const instruction = file ? message.split('--- Attached:')[0].replace(file.content, '').trim() : '';
+  const prompt = instruction || 'Explain the computed outliers in the supplied data.';
+  const stream = await ollamaClient.generate({ prompt, system, stream: true });
 
   const stats = { totalItems: parsed.items.length, fields: parsed.numericFields };
   
-  return { content: '', outliers, stats, inputData: parsed.items, stream };
+  return { content: '', outliers, stats, stream };
 }
 
 module.exports = { execute };

@@ -151,7 +151,7 @@ export default function MessageBubble({ message, onRetry, isStreaming = false })
   };
 
   const renderMetadata = () => {
-    if (!message.toolMetadata) return null;
+    if (!message.toolMetadata || !Object.keys(message.toolMetadata).length) return null;
     const { toolMetadata, toolUsed } = message;
 
     if (toolUsed === 'lore-dialogue' || toolUsed === 'lore-checker') {
@@ -174,7 +174,7 @@ export default function MessageBubble({ message, onRetry, isStreaming = false })
             </div>
           )}
 
-          {toolUsed === 'lore-checker' && (!toolMetadata.contradictions || toolMetadata.contradictions.length === 0) && (
+          {toolUsed === 'lore-checker' && toolMetadata.verdict === 'consistent' && (
             <div className="metadata-card success-card">
               <div style={{ color: 'var(--color-success)', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <CheckCircle2 size={16} />
@@ -189,7 +189,7 @@ export default function MessageBubble({ message, onRetry, isStreaming = false })
           {toolMetadata.citations && toolMetadata.citations.length > 0 && (
             <div className="metadata-card">
               <button
-                className="citations-toggle"
+                className="citations-toggle" aria-expanded={showCitations}
                 onClick={() => setShowCitations(!showCitations)}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -203,7 +203,7 @@ export default function MessageBubble({ message, onRetry, isStreaming = false })
                   {toolMetadata.citations.map((c, i) => (
                     <div key={i} className="citation-item">
                       <div className="citation-source">{c.documentName} — Passage {c.chunkIndex}</div>
-                      <div className="citation-text">{c.text?.substring(0, 200)}{c.text?.length > 200 ? '...' : ''}</div>
+                      <div className="citation-text">{c.text}</div>
                     </div>
                   ))}
                 </div>

@@ -13,7 +13,7 @@ async function execute(message, { ollamaClient }) {
   // 2. Search for relevant lore chunks
   let results = [];
   if (queryEmbedding !== null && queryEmbedding !== undefined) {
-    results = await vectorStore.search(queryEmbedding, 5);
+    results = await vectorStore.search(queryEmbedding, 3, message);
   } else {
     console.warn('loreDialogue: Embedding returned null, skipping RAG retrieval');
   }

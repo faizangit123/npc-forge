@@ -1,7 +1,8 @@
 const parsers = require('../utils/parsers');
 
-async function execute(message, { ollamaClient }) {
-  const parsed = parsers.parseCrashLog(message);
+async function execute(message, { ollamaClient, attachments = [] }) {
+  const file = attachments.find(a => /\.(log|txt)$/i.test(a.name));
+  const parsed = parsers.parseCrashLog(file?.content ?? message);
   
   const system = `You are a concise game crash debugging assistant. Keep your entire response under 150 words.
 

@@ -17,7 +17,7 @@ export default function LoreDetailModal({ doc, onClose, onDelete }) {
     let isMounted = true;
     const fetchDetail = async () => {
       setLoading(true);
-      const data = await api.getLoreDocument(doc._id || doc.id);
+      const data = await api.getLoreDocument(doc._id || doc.id).catch(() => null);
       if (isMounted) {
         setDocDetail(data || doc);
         setLoading(false);
@@ -42,7 +42,7 @@ export default function LoreDetailModal({ doc, onClose, onDelete }) {
             <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>{doc.filename}</h3>
             <span className="chunk-tag">[{chunkCount} Chunks]</span>
           </div>
-          <button className="btn-icon" onClick={onClose}><X size={18} /></button>
+          <button aria-label="Close" className="btn-icon" onClick={onClose}><X size={18} /></button>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '20px' }}>
@@ -91,7 +91,7 @@ export default function LoreDetailModal({ doc, onClose, onDelete }) {
           <button
             className="btn-secondary btn-sm"
             style={{ color: 'var(--color-error)', borderColor: 'rgba(239, 68, 68, 0.3)', gap: '6px' }}
-            onClick={() => { onDelete(docId); onClose(); }}
+            onClick={() => onDelete(docId)}
           >
             <Trash2 size={14} /> Delete Document
           </button>

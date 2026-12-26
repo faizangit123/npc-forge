@@ -9,7 +9,7 @@
 
 ## 1. Application Scenarios
 
-**NPC Forge** is a 100% offline, local-first AI co-developer designed for indie game developers who need to:
+**NPC Forge** is a local-first AI co-developer designed for indie game developers who need to:
 
 - **Write lore-accurate NPC dialogue** grounded in their game's canonical world-building documents.
 - **Audit dialogue drafts for lore contradictions** before shipping to production.
@@ -22,7 +22,7 @@
 - QA engineers processing crash logs and balance spreadsheets.
 
 ### Why Offline Matters
-Game studios hold their most valuable IP in unreleased lore, plot twists, and proprietary mechanics. Sending this data to cloud LLM APIs (OpenAI, Anthropic, etc.) poses severe IP leakage risks. NPC Forge ensures **zero data leaves the developer's workstation**.
+Use the local client with local Ollama and MongoDB for private work. Installation downloads dependencies and models. The hosted client forwards requests to a remote API. Keep confidential material out of the hosted demo.
 
 ---
 
@@ -38,8 +38,8 @@ Game studios hold their most valuable IP in unreleased lore, plot twists, and pr
 │                     Express / Node.js Backend                          │
 │                                                                        │
 │  ┌──────────────────────┐   ┌──────────────────┐   ┌────────────────┐  │
-│  │ 4-Stage Agent Router │   │ 4-Level Embedder │   │ VectorStore    │  │
-│  │ (Deterministic Rules)│   │ (GPU/CPU/JS/TF-IDF)│   │ (In-Memory RAG)│  │
+│  │ 4-Stage Agent Router │   │ Embedding Search │   │ VectorStore    │  │
+│  │ (Deterministic Rules)│   │ (Ollama/keyword) │   │ (In-Memory RAG)│  │
 │  └──────────────────────┘   └──────────────────┘   └────────────────┘  │
 │                                                                        │
 │  ┌─────────────┐ ┌──────────────┐ ┌──────────────┐ ┌────────────────┐  │
@@ -58,10 +58,10 @@ Game studios hold their most valuable IP in unreleased lore, plot twists, and pr
 
 ### Data Flow
 1. User sends a message via React frontend.
-2. **4-Stage Deterministic Agent Router** classifies intent in ~1ms (zero LLM tokens wasted).
+2. **4-Stage Deterministic Agent Router** classifies intent without calling an LLM.
 3. For lore-related queries, the **Embedding Service** vectorizes the query and the **VectorStore** retrieves top-K relevant lore chunks via cosine similarity.
 4. The selected tool (Dialogue Generator, Lore Checker, Crash Analyzer, or Balance Flagger) constructs a grounded system prompt with retrieved context.
-5. **Ollama** generates a streaming response via SSE, displayed in real-time on the frontend.
+5. Express sends server-sent events. Lore checks validate a structured answer before displaying it. Other tools stream tokens. The final `done` event confirms that the reply was saved.
 
 ---
 
@@ -69,7 +69,7 @@ Game studios hold their most valuable IP in unreleased lore, plot twists, and pr
 
 ### 3.1 Lore Consistency Checker (Hero Feature)
 Compares dialogue drafts against canonical lore documents:
-- Identifies exact contradictions with line-by-line lore quotes.
+- Checks a draft against retrieved passages and verifies the quoted text before showing a verdict.
 - Provides structured **Claim vs. Actual Lore** contradiction cards.
 - Cites source documents and passage numbers.
 
@@ -80,7 +80,7 @@ Generates in-character, canon-accurate NPC dialogue:
 
 ### 3.3 Retrieval Confidence Telemetry
 Transparent RAG quality indicator:
-- **Similarity Score**: Average cosine similarity across retrieved chunks.
+- **Similarity Score**: Highest cosine similarity among retrieved passages.
 - **Coverage Metrics**: Number of chunks and unique source documents referenced.
 - **Confidence Rating**: Visual High / Medium / Low indicator with actionable guidance.
 
@@ -106,63 +106,39 @@ Processes CSV or JSON weapon/item stats:
 | `nomic-embed-text` | Text embedding for RAG vector search | 274 MB | ~1.3 GB |
 
 ### Local Deployment Stack
-- **Ollama** v0.3+ — Local LLM inference server (supports AMD ROCm).
+- **Ollama** with embedding and structured output support — Local LLM inference server (supports AMD ROCm).
 - **MongoDB** — Local document database for conversations and lore chunks.
 - **Node.js 18+** — Backend runtime.
 - **Vite + React 18** — Frontend build and development server.
 
 ### Deployment Steps
+
+Start Ollama and a local MongoDB service. In the application directory run the following commands.
+
 ```bash
-# 1. Install Ollama and pull models
+npm ci
 ollama pull llama3.1:8b
 ollama pull nomic-embed-text
-
-# 2. Start MongoDB locally
-mongod --dbpath /data/db
-
-# 3. Install dependencies and launch
-cd npc-forge
-npm install
 npm run dev
 ```
 
----
+Wait for [API health](http://127.0.0.1:3000/api/health). Check that `mongodb` is `connected` and both `ollama.available` and `ollama.embeddingAvailable` are true. These fields report model installation. The first request can still take time to load the weights. Without MongoDB at startup, chats and uploads are temporary.
+
+For sample data, leave both servers running and run `npm run seed-demo` in a second terminal in the same directory. Identical files are skipped. Open or refresh [NPC Forge](http://localhost:5173).
 
 ## 5. Optimization for Inference Speed on AMD Radeon GPU
 
-### ROCm Configuration
-```bash
-# Enable ROCm acceleration for AMD Radeon GPUs (RDNA 3 / RDNA 2)
-export HSA_OVERRIDE_GFX_VERSION=11.0.0
-export OLLAMA_NUM_PARALLEL=4
-export OLLAMA_MAX_LOADED_MODELS=2
-```
+On supported systems Ollama can use Radeon hardware via ROCm. Use `ollama ps` during generation to inspect placement. The app requests ten minutes of residency for both models. Cold starts and swaps can still occur when memory is limited.
 
-### Performance Optimizations Implemented
+The router uses attachment types, input structure and keyword scores. The server keeps the passage index in memory and sends streaming responses as tokens arrive.
 
-| Optimization | Description | Impact |
-|:---|:---|:---|
-| **VRAM Model Pinning** | `keep_alive: "10m"` keeps models resident in GPU VRAM | Eliminates cold-start model loading latency |
-| **Concurrent Model Residency** | Both `llama3.1:8b` and `nomic-embed-text` loaded simultaneously | Zero model swap overhead during RAG queries |
-| **Deterministic Router** | 4-stage regex/keyword classification (~1ms) | Zero LLM token waste for tool selection |
-| **4-Level Embedding Fallback** | GPU Ollama → CPU Ollama → ONNX JS → TF-IDF | 100% uptime regardless of GPU/driver state |
-| **Streaming SSE** | Token-by-token Server-Sent Events | Sub-second time-to-first-token |
-| **Embedding Race Timeout** | 15ms timeout for embedding initialization | Prevents UI blocking on slow GPU warm-up |
+### Search fallback
 
-### Performance Benchmarks (AMD Radeon RX 7900 XTX)
-- **Time-to-First-Token (TTFT)**: < 800ms
-- **Generation Velocity**: ~45-60 tokens/sec
-- **Total VRAM Footprint**: ~5.8 GB for concurrent LLM + Embedding model
+Ollama computes embeddings on available hardware. If an embedding fails or exceeds 90 seconds, search falls back to word frequencies. Searches also use words for passages with missing or incompatible vectors. The next request tries Ollama again. Generating an answer still requires the configured language model.
 
-### 4-Level Embedding Fallback Ladder
-| Level | Engine | Quality | Latency | Trigger |
-|:---:|:---|:---:|:---:|:---|
-| 0 | Ollama GPU (`nomic-embed-text`) | Excellent | ~50ms | Primary happy path |
-| 1 | Ollama CPU | Excellent | ~500ms | GPU VRAM overflow |
-| 2 | `@xenova/transformers` (ONNX JS) | Good | ~200ms | Ollama embedding error |
-| 3 | Pure JS TF-IDF Keyword Matcher | Fair | ~5ms | Complete offline / service down |
+### Historical results reported for the AMD Radeon RX 7900 XTX
 
----
+The original submission reported less than 800 ms to first token, 45–60 tokens per second and about 5.8 GB VRAM. These figures depend on hardware, available memory, workload and model residency. They do not represent a benchmark of this revision.
 
 ## 6. Demo Video
 
@@ -184,7 +160,7 @@ The demo video demonstrates:
 | Frontend | React 18, Vite, Vanilla CSS (Custom dark glassmorphism design) |
 | Backend | Node.js, Express, Mongoose (MongoDB) |
 | AI Inference | Local Ollama REST API (`llama3.1:8b` + `nomic-embed-text`) |
-| GPU Acceleration | AMD Radeon GPU via ROCm (`HSA_OVERRIDE_GFX_VERSION=11.0.0`) |
+| GPU Acceleration | AMD Radeon GPU via ROCm on supported systems |
 | Vector Search | In-memory cosine similarity with 768-dim embeddings |
 | Storage | MongoDB local instance |
 | Streaming | Server-Sent Events (SSE) |

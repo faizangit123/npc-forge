@@ -19,7 +19,7 @@ const upload = multer({
     if (isTextExt || isTextMime) {
       cb(null, true);
     } else {
-      cb(new Error('Supported file types: .txt, .md, .json, .log, .csv, .yaml, .xml'));
+      cb(Object.assign(new Error('Upload a text file.'), { status: 400 }));
     }
   }
 });
@@ -34,11 +34,10 @@ router.post('/documents', upload.single('file'), async (req, res) => {
     if (req.file) {
       filename = req.file.originalname;
       content = req.file.buffer.toString('utf8');
-      if (typeof content !== 'string') content = String(content);
       sizeBytes = req.file.size;
       mimeType = req.file.mimetype;
-    } else if (req.body && req.body.filename && req.body.content !== undefined) {
-      filename = req.body.filename;
+    } else if (typeof req.body?.filename === 'string' && req.body.filename.trim() && req.body.content != null) {
+      filename = req.body.filename.trim();
       content = typeof req.body.content === 'string' ? req.body.content : JSON.stringify(req.body.content, null, 2);
       sizeBytes = Buffer.byteLength(content, 'utf8');
       mimeType = filename.endsWith('.json') ? 'application/json' : 'text/plain';
@@ -46,10 +45,11 @@ router.post('/documents', upload.single('file'), async (req, res) => {
       return res.status(400).json({ error: 'No file or content provided' });
     }
 
+    if (!content.trim()) return res.status(400).json({ error: 'Lore cannot be empty.' });
     const isDbConnected = mongoose.connection.readyState === 1;
-    let docId = new mongoose.Types.ObjectId().toString();
+    const docId = new mongoose.Types.ObjectId().toString();
 
-    let doc = {
+    const doc = {
       _id: docId,
       filename,
       originalText: content,
@@ -59,15 +59,7 @@ router.post('/documents', upload.single('file'), async (req, res) => {
       uploadedAt: new Date()
     };
 
-    if (isDbConnected) {
-      const mongoDoc = new LoreDocument({ filename, originalText: content, sizeBytes, mimeType });
-      await mongoDoc.save();
-      docId = mongoDoc._id.toString();
-      doc._id = docId;
-    } else {
-      inMemoryDocs.set(docId, doc);
-    }
-
+    // No document becomes visible until all its passages are ready.
     const chunks = chunkText(content);
     const savedChunks = [];
 
@@ -85,20 +77,20 @@ router.post('/documents', upload.single('file'), async (req, res) => {
         embeddingDimension: isArrayEmbed ? embedding.length : 0
       };
 
-      if (isDbConnected) {
-        const chunk = new LoreChunk(chunkData);
-        await chunk.save();
-        chunkData._id = chunk._id.toString();
-      } else {
-        chunkData._id = `${docId}-chunk-${i}`;
-      }
-
-      savedChunks.push(chunkData);
+      savedChunks.push({ ...chunkData, _id: new mongoose.Types.ObjectId() });
     }
 
     doc.chunkCount = savedChunks.length;
     if (isDbConnected) {
-      await LoreDocument.findByIdAndUpdate(docId, { chunkCount: savedChunks.length });
+      try {
+        await LoreChunk.insertMany(savedChunks);
+        await LoreDocument.create(doc);
+      } catch (error) {
+        await LoreChunk.deleteMany({ documentId: docId });
+        throw error;
+      }
+    } else {
+      inMemoryDocs.set(docId, doc);
     }
 
     vectorStore.addChunks(savedChunks);
@@ -113,15 +105,21 @@ router.post('/documents', upload.single('file'), async (req, res) => {
 router.get('/documents', async (req, res) => {
   try {
     if (mongoose.connection.readyState === 1) {
-      const docs = await LoreDocument.find({}).sort('-uploadedAt');
+      const docs = await LoreDocument.find({}, req.query.summary === '1' ? '-originalText' : undefined).sort('-uploadedAt');
       res.json(docs);
     } else {
-      const docs = Array.from(inMemoryDocs.values());
-      res.json(docs);
+      const docs = Array.from(inMemoryDocs.values()).reverse();
+      res.json(req.query.summary === '1' ? docs.map(({ originalText, ...summary }) => summary) : docs);
     }
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+router.param('id', (req, res, next, id) => {
+  if (!mongoose.isObjectIdOrHexString(id)) return res.status(404).json({ error: 'Document not found' });
+  req.params.id = id.toLowerCase();
+  next();
 });
 
 router.get('/documents/:id', async (req, res) => {
@@ -148,7 +146,7 @@ router.delete('/documents/:id', async (req, res) => {
       await LoreChunk.deleteMany({ documentId: doc._id });
       await doc.deleteOne();
     } else {
-      inMemoryDocs.delete(req.params.id);
+      if (!inMemoryDocs.delete(req.params.id)) return res.status(404).json({ error: 'Document not found' });
     }
 
     vectorStore.removeByDocumentId(req.params.id);

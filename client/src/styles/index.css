@@ -16,7 +16,7 @@
 
   --text-primary: #f1f1f7;
   --text-secondary: #9494ad;
-  --text-muted: #5a5a72;
+  --text-muted: #9292aa;
 
   /* Accent Colors */
   --color-lore: #8b5cf6;
@@ -1598,4 +1598,42 @@ button:hover {
     padding: 20px;
     width: 94vw;
   }
+}
+
+
+/* Keep storage warnings visible without covering the conversation. */
+.top-bar { flex-wrap: wrap; height: auto; gap: 6px; padding-block: 10px; flex-shrink: 0; }
+.memory-warning { width: 100%; text-align: center; font-size: 12px; color: #f9c677; }
+.toast-notification { max-width: min(92vw, 480px); overflow-wrap: anywhere; pointer-events: none; }
+.toast-notification svg { color: var(--color-success); flex-shrink: 0; }
+.toast-notification.error { border-color: var(--color-error); box-shadow: 0 8px 30px #0008; }
+.toast-notification.error svg { color: var(--color-error); }
+.app-container, .main-content, .sidebar { height: 100dvh; }
+.modal-content { max-height: 92dvh; overflow-y: auto; overflow-wrap: anywhere; }
+.modal-content textarea { max-height: none; flex: none; }
+.chat-input-area, .empty-state, .message-container { flex-shrink: 0; }
+.input-container textarea, .brand, .file-chip-name { min-width: 0; }
+.file-chip { max-width: 100%; }
+.file-chip-name { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.message-content, .metadata-card, .citation-text { overflow-wrap: anywhere; }
+.message-user .message-content { white-space: pre-wrap; }
+.metadata-card, .stack-trace { max-width: 100%; overflow-x: auto; }
+.citation-text { max-height: 13rem; overflow: auto; }
+.outlier-table { min-width: 370px; }
+button:focus-visible, input:focus-visible, .modal-content textarea:focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: 2px;
+}
+@media (max-width: 1040px) {
+  .status-chip, .status-divider { display: none; }
+}
+@media (max-width: 767px) {
+  .app-container.sidebar-collapsed .sidebar { visibility: hidden; }
+  .brand { gap: 5px; }
+  .memory-warning { font-size: 11px; }
+  .modal-content { padding: 14px; }
+}
+@media (max-width: 400px) {
+  .brand-icon-svg { display: none; }
+  .hero-banner { height: 218px; }
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { api } from '../services/api';
 
-export function useOllamaStatus() {
+export function useOllamaStatus(onReady) {
   const [status, setStatus] = useState({
     isConnected: false,
     models: [],
@@ -15,6 +15,7 @@ export function useOllamaStatus() {
     let mounted = true;
 
     let timeoutId;
+    let reachable = false;
 
     async function checkHealth() {
       const data = await api.getHealth();
@@ -23,22 +24,26 @@ export function useOllamaStatus() {
       let nextInterval = 10000;
 
       if (data.status === 'ok') {
+        if (!reachable) onReady?.();
+        reachable = true;
         const ollamaOnline = data.ollama?.available || false;
         const models = data.ollama?.models || [];
-        const genModel = models.find(m => !m.includes('embed') && !m.includes('nomic')) || models[0] || 'none';
+        const genModel = data.ollama?.generationModel || 'none';
         const embLabel = data.embeddingService?.label?.text || 'Unknown';
         
         setStatus({
           isConnected: ollamaOnline,
+          temporary: data.mongodb !== 'connected',
           models,
           activeModel: genModel,
           embeddingStatus: embLabel,
           isLoading: false,
-          isWarmingUp: !ollamaOnline
+          isWarmingUp: false
         });
 
         if (!ollamaOnline) nextInterval = 3000;
       } else {
+        reachable = false;
         setStatus(s => ({ ...s, isConnected: false, isLoading: false, isWarmingUp: true }));
         nextInterval = 3000;
       }
@@ -51,7 +56,7 @@ export function useOllamaStatus() {
       mounted = false;
       clearTimeout(timeoutId);
     };
-  }, []);
+  }, [onReady]);
 
   return status;
 }

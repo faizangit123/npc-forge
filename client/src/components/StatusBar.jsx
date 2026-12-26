@@ -2,10 +2,11 @@ import React from 'react';
 import { useOllamaStatus } from '../hooks/useOllamaStatus';
 import { Cpu, Database, Activity, CheckCircle2, AlertCircle } from 'lucide-react';
 
-export default function StatusBar() {
-  const { isConnected, activeModel, embeddingStatus, isWarmingUp } = useOllamaStatus();
+export default function StatusBar({ onReady }) {
+  const { isConnected, activeModel, embeddingStatus, isWarmingUp, temporary, isLoading } = useOllamaStatus(onReady);
 
   return (
+    <>
     <div className="status-bar" id="status-bar">
       <div className="status-node">
         {isConnected ? (
@@ -16,7 +17,7 @@ export default function StatusBar() {
           <AlertCircle size={13} className="status-icon offline" />
         )}
         <span className="status-text">
-          {isConnected ? 'Ollama Online' : isWarmingUp ? 'Backend warming up...' : 'Ollama Offline'}
+          {isLoading ? 'Connecting…' : isConnected ? 'Ollama online' : isWarmingUp ? 'API offline' : 'Model offline'}
         </span>
       </div>
 
@@ -35,5 +36,7 @@ export default function StatusBar() {
         </>
       )}
     </div>
+    {temporary && !isWarmingUp && <span role="status" className="memory-warning">Temporary storage · Chats and lore clear on restart</span>}
+    </>
   );
 }

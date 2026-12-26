@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatWindow from './components/ChatWindow';
 import ChatInput from './components/ChatInput';
@@ -7,9 +7,10 @@ import LorePasteModal from './components/LorePasteModal';
 import LoreDetailModal from './components/LoreDetailModal';
 import { useChat } from './hooks/useChat';
 import { api } from './services/api';
-import { Cpu, Menu, CheckCircle2 } from 'lucide-react';
+import { Cpu, Menu, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export default function App() {
+  const [draftKey, setDraftKey] = useState(0);
   const [conversations, setConversations] = useState([]);
   const [loreDocuments, setLoreDocuments] = useState([]);
   const [isPasteModalOpen, setIsPasteModalOpen] = useState(false);
@@ -17,10 +18,13 @@ export default function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(window.innerWidth < 768);
   const [toastMessage, setToastMessage] = useState(null);
 
-  const showToast = useCallback((msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 4000);
+  const toastTimer = useRef();
+  const showToast = useCallback((message, error = false) => {
+    clearTimeout(toastTimer.current);
+    setToastMessage({ message, error });
+    toastTimer.current = setTimeout(() => setToastMessage(null), 5000);
   }, []);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -34,100 +38,111 @@ export default function App() {
 
   const {
     messages, isLoading, streamingContent, streamingTool, streamingMetadata,
-    sendMessage, loadConversation, clearChat, conversationId, setConversationId
+    sendMessage, loadConversation, clearChat, conversationId
   } = useChat();
 
+  const convRequest = useRef(0);
+  const loreRequest = useRef(0);
+  const selectedId = useRef(null);
+  selectedId.current = conversationId;
+
   const refreshConversations = useCallback(async () => {
-    const convs = await api.getConversations();
-    setConversations(convs || []);
-  }, []);
+    const request = ++convRequest.current;
+    try {
+      const data = await api.getConversations();
+      if (request === convRequest.current) setConversations(data);
+    } catch (error) {
+      if (request === convRequest.current) showToast('Cannot load conversations. ' + error.message, true);
+    }
+  }, [showToast]);
 
   const refreshLoreDocuments = useCallback(async () => {
-    const docs = await api.getLoreDocuments();
-    setLoreDocuments(docs || []);
-  }, []);
+    const request = ++loreRequest.current;
+    try {
+      const data = await api.getLoreDocuments();
+      if (request === loreRequest.current) setLoreDocuments(data);
+    } catch (error) {
+      if (request === loreRequest.current) showToast('Cannot load lore. ' + error.message, true);
+    }
+  }, [showToast]);
 
-  useEffect(() => {
+  const refreshLists = useCallback(() => {
     refreshConversations();
     refreshLoreDocuments();
   }, [refreshConversations, refreshLoreDocuments]);
 
+  const closeMobileMenu = () => {
+    if (window.innerWidth < 768) setIsSidebarCollapsed(true);
+  };
+
   const handleNewChat = () => {
+    closeMobileMenu();
+    setDraftKey(n => n + 1);
     clearChat();
     showToast('Started new conversation');
   };
 
   const handleSelectConversation = (id) => {
+    closeMobileMenu();
     if (id !== conversationId) {
+      setDraftKey(n => n + 1);
       loadConversation(id);
     }
   };
 
   const handleDeleteConversation = async (id) => {
-    await api.deleteConversation(id);
-    if (id === conversationId) {
-      clearChat();
-    }
-    refreshConversations();
-  };
-
-  const handleUploadLore = async (file) => {
     try {
-      const res = await api.uploadLoreDocument(file);
-      if (res?.error) {
-        showToast(res.error);
-        return;
-      }
-      const chunks = res?.chunkCount || res?.document?.chunkCount || 4;
-      showToast(`Loaded ${chunks} chunks into VectorStore.`);
-      refreshLoreDocuments();
-    } catch (e) {
-      showToast('Upload failed: ' + e.message);
+      await api.deleteConversation(id);
+      if (id === selectedId.current) { setDraftKey(n => n + 1); clearChat(); }
+      refreshConversations();
+    } catch (error) {
+      showToast('Cannot delete conversation. ' + error.message, true);
     }
   };
 
-  const handlePasteLore = async (filename, content) => {
+  const importLore = async (upload) => {
     try {
-      const res = await api.pasteLoreDocument(filename, content);
-      if (res?.error) {
-        showToast(res.error);
-        return;
-      }
-      const chunks = res?.chunkCount || res?.document?.chunkCount || 4;
-      showToast(`Loaded ${chunks} chunks into VectorStore.`);
+      const { chunkCount } = await upload();
+      showToast('Indexed ' + chunkCount + (chunkCount === 1 ? ' passage.' : ' passages.'));
       refreshLoreDocuments();
-      setIsPasteModalOpen(false);
-    } catch (e) {
-      showToast('Paste failed: ' + e.message);
+      return true;
+    } catch (error) {
+      showToast('Upload failed. ' + error.message, true);
+      return false;
     }
   };
+
+  const handleUploadLore = file => importLore(() => api.uploadLoreDocument(file));
+  const handlePasteLore = (filename, content) => importLore(() => api.pasteLoreDocument(filename, content));
 
   const handleDeleteLore = async (id) => {
-    await api.deleteLoreDocument(id);
-    if (selectedLoreDoc && (selectedLoreDoc._id === id || selectedLoreDoc.id === id)) {
-      setSelectedLoreDoc(null);
+    try {
+      await api.deleteLoreDocument(id);
+      setSelectedLoreDoc(doc => (doc?._id || doc?.id) === id ? null : doc);
+      refreshLoreDocuments();
+    } catch (error) {
+      showToast('Cannot delete document. ' + error.message, true);
     }
-    refreshLoreDocuments();
   };
 
   const handleSend = async (text, attachments) => {
     await sendMessage(text, attachments);
-    setTimeout(refreshConversations, 500);
+    refreshConversations();
   };
 
   const handleRetry = async (payload) => {
     if (payload && payload.text) {
       await sendMessage(payload.text, payload.attachments);
-      setTimeout(refreshConversations, 500);
+      refreshConversations();
     }
   };
 
   return (
     <div className={`app-container ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       {toastMessage && (
-        <div className="toast-notification">
-          <CheckCircle2 size={18} style={{ color: 'var(--color-success)', flexShrink: 0 }} />
-          <span>{toastMessage}</span>
+        <div className={toastMessage.error ? 'toast-notification error' : 'toast-notification'} role={toastMessage.error ? 'alert' : 'status'}>
+          {toastMessage.error ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
+          <span>{toastMessage.message}</span>
         </div>
       )}
 
@@ -153,14 +168,14 @@ export default function App() {
       <div className="main-content">
         <div className="top-bar">
           <div className="brand">
-            <button className="btn-icon mobile-menu-btn" onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}>
+            <button aria-label="Toggle sidebar" aria-expanded={!isSidebarCollapsed} className="btn-icon mobile-menu-btn" onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}>
               <Menu size={20} />
             </button>
             <Cpu className="brand-icon-svg" size={20} />
             <span className="brand-text">NPC Forge</span>
             <span className="brand-tag">LOCAL AI</span>
           </div>
-          <StatusBar />
+          <StatusBar onReady={refreshLists} />
         </div>
 
         <ChatWindow
@@ -172,7 +187,7 @@ export default function App() {
           onRetry={handleRetry}
         />
 
-        <ChatInput
+        <ChatInput key={draftKey}
           onSend={handleSend}
           isLoading={isLoading}
         />

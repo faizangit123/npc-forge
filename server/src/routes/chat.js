@@ -19,13 +19,15 @@ const TOOLS = {
   'balance-flagger': balanceFlagger
 };
 
-// In-memory fallback stores when Mongo is disconnected
-const inMemoryConversations = new Map();
-const inMemoryMessages = new Map();
+const { inMemoryConversations, inMemoryMessages } = require('../services/memoryStore');
 
 router.post('/', async (req, res) => {
   try {
     let { conversationId, message, attachments = [] } = req.body;
+    if (typeof message !== 'string' || !message.trim() || !Array.isArray(attachments) ||
+        attachments.some(file => typeof file?.name !== 'string' || !file.name.trim() || typeof file.content !== 'string')) {
+      return res.status(400).json({ error: 'Provide a message and named text attachments.' });
+    }
     const isDbConnected = mongoose.connection.readyState === 1;
 
     // Create or update conversation
@@ -36,7 +38,7 @@ router.post('/', async (req, res) => {
         await conv.save();
         conversationId = conv._id.toString();
       } else {
-        conversationId = 'mem-conv-' + Date.now();
+        conversationId = 'mem-conv-' + new mongoose.Types.ObjectId();
         inMemoryConversations.set(conversationId, {
           _id: conversationId,
           title,
@@ -47,10 +49,14 @@ router.post('/', async (req, res) => {
       }
     } else {
       if (isDbConnected) {
-        await Conversation.findByIdAndUpdate(conversationId, { updatedAt: Date.now() });
+        if (!mongoose.isObjectIdOrHexString(conversationId) ||
+            !await Conversation.findByIdAndUpdate(conversationId, { updatedAt: Date.now() })) {
+          return res.status(404).json({ error: 'Conversation not found' });
+        }
       } else {
         const conv = inMemoryConversations.get(conversationId);
-        if (conv) conv.updatedAt = new Date();
+        if (!conv) return res.status(404).json({ error: 'Conversation not found' });
+        conv.updatedAt = new Date();
       }
     }
 
@@ -70,14 +76,21 @@ router.post('/', async (req, res) => {
         content: message
       });
       await userMessage.save();
+      if (!await Conversation.exists({ _id: conversationId })) {
+        await userMessage.deleteOne();
+        return res.status(404).json({ error: 'Conversation was deleted.' });
+      }
     } else {
       const msgs = inMemoryMessages.get(conversationId) || [];
       msgs.push(userMessageObj);
       inMemoryMessages.set(conversationId, msgs);
     }
 
-    // Classify intent
-    const classification = agentRouter.classify(message, attachments);
+    // Keep large file bodies out of history. Older clients also appended the
+    // contents to the message, so avoid adding them twice.
+    const input = attachments.reduce((text, file) =>
+      text.includes(file.content) ? text : text + '\n' + file.content, message);
+    const classification = agentRouter.classify(input, attachments);
     const { tool, confidence, scores, runnerUp } = classification;
 
     // Set up SSE
@@ -98,7 +111,7 @@ router.post('/', async (req, res) => {
     if (typeof res.flush === 'function') res.flush();
 
     // Execute tool
-    const context = { vectorStore, embeddingService, ollamaClient };
+    const context = { vectorStore, embeddingService, ollamaClient, attachments };
     
     let result;
     if (tool === 'general') {
@@ -124,7 +137,7 @@ When greeted, respond warmly in 1-2 sentences and ask how you can help with thei
       if (!selectedTool) {
         throw new Error(`Unknown tool: ${tool}`);
       }
-      result = await selectedTool.execute(message, context);
+      result = await selectedTool.execute(tool === 'balance-flagger' ? message : input, context);
     }
 
     // Build metadata (everything except stream and content)
@@ -138,65 +151,40 @@ When greeted, respond warmly in 1-2 sentences and ask how you can help with thei
     res.write(`event: metadata\ndata: ${JSON.stringify(metadata)}\n\n`);
     if (typeof res.flush === 'function') res.flush();
 
-    // Stream or send content
     let finalContent = '';
-
+    function sendToken(token) {
+      finalContent += token;
+      res.write(`event: token\ndata: ${JSON.stringify({ token })}\n\n`);
+    }
     if (result.stream) {
-      // Ollama streaming response - pipe through SSE token-by-token
-      const reader = result.stream.getReader();
+      if (res.destroyed) { await result.stream.cancel(); return; }
+      // A socket closing is not proof that Ollama completed a generation.
       const decoder = new TextDecoder();
-      let streamBuffer = '';
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          streamBuffer += decoder.decode(value, { stream: true });
-          const lines = streamBuffer.split('\n');
-          streamBuffer = lines.pop() || '';
-
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed) continue;
-            try {
-              const data = JSON.parse(trimmed);
-              if (data.response) {
-                finalContent += data.response;
-                res.write(`event: token\ndata: ${JSON.stringify({ token: data.response })}\n\n`);
-                if (typeof res.flush === 'function') res.flush();
-              }
-            } catch (e) {
-              // Ignore invalid JSON lines
-            }
-          }
-        }
-
-        if (streamBuffer.trim()) {
-          try {
-            const data = JSON.parse(streamBuffer.trim());
-            if (data.response) {
-              finalContent += data.response;
-              res.write(`event: token\ndata: ${JSON.stringify({ token: data.response })}\n\n`);
-              if (typeof res.flush === 'function') res.flush();
-            }
-          } catch (e) {}
-        }
-      } catch (streamErr) {
-        console.error('Stream error:', streamErr);
-        finalContent += '\n[Stream interrupted]';
+      let buffer = '';
+      let finished = false;
+      function consume(line) {
+        if (!line.trim()) return;
+        const data = JSON.parse(line);
+        if (data.error) throw new Error(data.error);
+        if (data.response) sendToken(data.response);
+        if (data.done_reason === 'length') throw new Error('Reply reached the model limit. Try a shorter request.');
+        if (data.done) finished = true;
       }
+      for await (const chunk of result.stream) {
+        if (res.destroyed) return;
+        buffer += decoder.decode(chunk, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) consume(line);
+      }
+      consume(buffer + decoder.decode());
+      if (!finished || !finalContent.trim()) throw new Error('Incomplete response from Ollama. Please retry.');
     } else {
-      // Non-streaming response (e.g. lore-checker)
-      finalContent = result.content || '';
-      const words = finalContent.split(' ');
-      for (let i = 0; i < words.length; i += 3) {
-        const chunk = words.slice(i, i + 3).join(' ') + (i + 3 < words.length ? ' ' : '');
-        res.write(`event: token\ndata: ${JSON.stringify({ token: chunk })}\n\n`);
-        if (typeof res.flush === 'function') res.flush();
-      }
+      if (!result.content?.trim()) throw new Error('No answer returned. Please retry.');
+      sendToken(result.content);
     }
 
+    if (res.destroyed) return;
     // Save assistant message
     let assistantMessageId = 'asst-msg-' + Date.now();
     if (isDbConnected) {
@@ -208,9 +196,14 @@ When greeted, respond warmly in 1-2 sentences and ask how you can help with thei
         toolMetadata: metadata
       });
       await assistantMessage.save();
+      if (!await Conversation.exists({ _id: conversationId })) {
+        await assistantMessage.deleteOne();
+        throw new Error('Conversation was deleted.');
+      }
       assistantMessageId = assistantMessage._id;
     } else {
-      const msgs = inMemoryMessages.get(conversationId) || [];
+      const msgs = inMemoryMessages.get(conversationId);
+      if (!msgs) throw new Error('Conversation was deleted.');
       msgs.push({
         _id: assistantMessageId,
         conversationId,
