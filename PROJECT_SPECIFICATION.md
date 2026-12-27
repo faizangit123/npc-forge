@@ -108,7 +108,7 @@ Processes CSV or JSON weapon/item stats:
 ### Local Deployment Stack
 - **Ollama** with embedding and structured output support — Local LLM inference server (supports AMD ROCm).
 - **MongoDB** — Local document database for conversations and lore chunks.
-- **Node.js 18+** — Backend runtime.
+- **Node.js 20.x (20.19+) or 22.12+** — Backend runtime.
 - **Vite + React 18** — Frontend build and development server.
 
 ### Deployment Steps

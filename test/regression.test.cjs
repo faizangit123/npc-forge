@@ -240,3 +240,44 @@ test('a deleted conversation cannot receive a late assistant message', async t =
   assert.doesNotMatch(body,/event: done/);
   assert.equal(inMemoryMessages.has(_id),false);
 });
+
+test('short verification commands check facts without overriding logs or item data', () => {
+  for (const command of ['Check', 'Verify', 'Check this', 'Audit', 'Validate']) {
+    assert.equal(classify(command + ': Kael lost his right hand.').tool, 'lore-checker');
+  }
+  assert.equal(classify('Check: NullReferenceException at NPC.Start').tool, 'crash-analyzer');
+  assert.equal(classify('Check: [{"damage": 100}]').tool, 'balance-flagger');
+  assert.equal(classify('user://scripts/player.gd:18 @ jump()').tool, 'crash-analyzer');
+  assert.equal(classify('Write dialogue for the checkpoint guard.').tool, 'lore-dialogue');
+});
+
+test('a positive verdict cannot cite the opposite side of an injury', async t => {
+  t.mock.method(embeddings, 'embed', async () => [1, 0]);
+  store.addChunks([{ _id: 'k', text: 'Kael lost his left hand.', embedding: [1, 0] }]);
+  const result = await checker.execute('Check: Kael lost his right hand.', {
+    ollamaClient: { generate: async () => JSON.stringify({
+      verdict: 'consistent', quote: 'his left hand', explanation: 'The account matches.'
+    }) }
+  });
+  assert.equal(result.verdict, 'unknown');
+});
+
+test('keyword fallback preserves words outside the English alphabet', async () => {
+  const text = 'Страж башни';
+  store.addChunks([{ _id: 'guard', text, embedding: [] }]);
+  const results = await store.search(embeddings.computeTfIdf('страж'));
+  assert.equal(results[0]?.chunkId, 'guard');
+});
+
+test('multipart lore upload retains text and metadata', async t => {
+  const api = await serve(t);
+  t.mock.method(embeddings, 'embed', async () => [1, 0]);
+  const form = new FormData();
+  form.append('file', new Blob(['Kael is a blacksmith.'], { type: 'text/plain' }), 'kael.txt');
+  const response = await api('/lore/documents', null, { method: 'POST', body: form });
+  assert.equal(response.status, 200);
+  const { document, chunkCount } = await response.json();
+  assert.equal(chunkCount, 1);
+  assert.equal(document.filename, 'kael.txt');
+  assert.equal(document.originalText, 'Kael is a blacksmith.');
+});

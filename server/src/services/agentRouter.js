@@ -25,7 +25,7 @@ function classify(message, attachments = []) {
   });
 
   // Stage 2: Structural Detection
-  if (/(exception|\berror\b|stacktrace|at .* in .*:line|res:\/\/.+\.gd:\d+|\(at .+\.cs:\d+\))/i.test(message)) {
+  if (/(exception|\berror\b|stacktrace|at .* in .*:line|(?:res|user):\/\/.+\.gd:\d+|\(at .+\.cs:\d+\))/i.test(message)) {
     scores['crash-analyzer'] += 80;
   }
   if (!attachments.some(file => /\.(json|csv|log)$/i.test(file.name)) && (message.includes('[') || (message.includes(',') && message.includes('\n'))) &&
@@ -44,6 +44,13 @@ function classify(message, attachments = []) {
   // Stage 3: Direct Phrase Matches (Strong intent signals)
   if (/(verify|check|review|validate|audit|contradict|canon).*(dialogue|lore|draft|fact|story|history)/i.test(text) ||
       /(is this canon|check for contradictions|lore check|check consistency)/i.test(text)) {
+    scores['lore-checker'] += 70;
+  }
+
+  // A bare "Check:" prefix is a request to verify a claim. Structural
+  // evidence for a log or a dataset takes precedence.
+  if (!scores['crash-analyzer'] && !scores['balance-flagger'] &&
+      /^(?:check|verify|audit|validate)(?:\s+this)?\s*:\s*\S/.test(text)) {
     scores['lore-checker'] += 70;
   }
 

@@ -27,7 +27,7 @@ async function generate({ prompt, system, model = generationModel, stream = fals
   const response = await post('/api/generate', {
     model, prompt, system, stream, format,
     options: { num_predict: 512, num_ctx: 4096, temperature: format ? 0 : 0.5 }
-  }, 180000);
+  }, 300000);
   if (stream) return response.body;
   const data = await response.json();
   if (data.error || !data.response?.trim() || !data.done || data.done_reason === 'length') {

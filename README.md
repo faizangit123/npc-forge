@@ -102,18 +102,20 @@ On supported systems Ollama can use Radeon hardware via ROCm. Use `ollama ps` du
 
 ## 🚀 Quick Start
 
-Use Node.js 18 or newer with npm. Development and testing used Node.js 24. The npm workspaces install React, Vite, Express, Mongoose, Multer and their dependencies from the lockfile.
+Use Node.js 20.19+ on the 20.x line or Node.js 22.12+ with npm. Development and testing used Node.js 24. The npm workspaces install React, Vite, Express, Mongoose, Multer and their dependencies from the lockfile.
 
-Start Ollama and a local MongoDB service. In the application directory run the following commands.
+Start Ollama and a local MongoDB service. For a fresh checkout, run these commands.
 
 ```bash
+git clone https://github.com/faizangit123/npc-forge.git
+cd npc-forge
 npm ci
 ollama pull llama3.1:8b
 ollama pull nomic-embed-text
 npm run dev
 ```
 
-Wait for [API health](http://127.0.0.1:3000/api/health). Check that `mongodb` is `connected` and both `ollama.available` and `ollama.embeddingAvailable` are true. These fields report model installation. The first request can still take time to load the weights. Without MongoDB at startup, chats and uploads are temporary.
+Wait for [API health](http://127.0.0.1:3000/api/health). Check that `mongodb` is `connected` and both `ollama.available` and `ollama.embeddingAvailable` are true. These fields report model installation. The first request may take several minutes to load the models. The server allows up to five minutes for generation after retrieval. Without MongoDB at startup, chats and uploads are temporary.
 
 For sample data, leave both servers running and run `npm run seed-demo` in a second terminal in the same directory. Identical files are skipped. Open or refresh [NPC Forge](http://localhost:5173).
 

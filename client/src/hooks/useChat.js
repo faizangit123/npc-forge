@@ -55,7 +55,8 @@ export function useChat() {
     if (!text.trim() || active.current) return;
     const request = new AbortController();
     active.current = request;
-    const timeout = setTimeout(() => request.abort(), 300000);
+    // A lore request can include a 90s embedding load followed by 300s of generation.
+    const timeout = setTimeout(() => request.abort(), 420000);
     setMessages(prev => [...prev, { role: 'user', content: text, _id: 'user-' + Date.now() }]);
     setIsLoading(true);
 

@@ -24,7 +24,7 @@ class EmbeddingService {
   }
 
   computeTfIdf(text) {
-    const tokens = text.toLowerCase().split(/[^a-z0-9]+/);
+    const tokens = text.normalize('NFC').toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u);
     const stopWords = new Set(['the','a','an','and','or','but','in','on','at','to','for','with','about','as','by','of','this','that','it','is','are','was','were','be','been','will','would','can','could','should','have','has','had','do','does','did','i','you','he','she','we','they','what','which','who','whom','whose','when','where','why','how']);
     
     const vector = Object.create(null);

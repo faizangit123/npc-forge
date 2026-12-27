@@ -60,12 +60,14 @@ async function execute(message, { ollamaClient }) {
   try { result = JSON.parse(response); } catch { result = null; }
   const { verdict, quote, explanation } = result || {};
   // Derive the citation from the retrieved text, not a model-generated filename.
-  const evidence = typeof quote === 'string' && normalize(quote);
+  const evidence = typeof quote === 'string' ? normalize(quote) : '';
   const source = evidence && citations.find(c => normalize(c.text).includes(evidence));
   // A quote that omits the disputed side cannot resolve a left/right claim.
   const side = normalize(draft).match(/\b(left|right) (hand|arm|leg|eye|foot|ear)\b/);
-  const missingSide = side && !['left', 'right'].some(s => evidence && evidence.includes(s + ' ' + side[2]));
-  if (!source || missingSide || !['consistent', 'contradiction'].includes(verdict) ||
+  const missingSide = side && !['left', 'right'].some(s => evidence.includes(s + ' ' + side[2]));
+  // A quotation can be genuine while the model's verdict conflicts with it.
+  const unsupportedSide = side && verdict === 'consistent' && !evidence.includes(side[0]);
+  if (!source || missingSide || unsupportedSide || !['consistent', 'contradiction'].includes(verdict) ||
       typeof explanation !== 'string' || !explanation.trim()) {
     return { ...metadata, content: 'Insufficient verified evidence. Review the retrieved passages or import more lore.' };
   }
